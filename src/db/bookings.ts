@@ -66,24 +66,26 @@ export async function updateBooking(
     throw new Error('Invalid booking input')
   }
 
-  const existing = await db.bookings.get(id)
-  if (!existing) {
-    throw new Error('Booking not found')
-  }
+  return db.transaction('rw', db.bookings, async () => {
+    const existing = await db.bookings.get(id)
+    if (!existing) {
+      throw new Error('Booking not found')
+    }
 
-  const updated: Booking = {
-    id: existing.id,
-    name: input.name.trim(),
-    network: input.network,
-    handle: input.handle.trim(),
-    start: toStart(input.date.trim(), input.time.trim()),
-    note: input.note.trim(),
-    createdAt: existing.createdAt,
-    updatedAt: now.toISOString(),
-  }
+    const updated: Booking = {
+      id: existing.id,
+      name: input.name.trim(),
+      network: input.network,
+      handle: input.handle.trim(),
+      start: toStart(input.date.trim(), input.time.trim()),
+      note: input.note.trim(),
+      createdAt: existing.createdAt,
+      updatedAt: now.toISOString(),
+    }
 
-  await db.bookings.put(updated)
-  return updated
+    await db.bookings.put(updated)
+    return updated
+  })
 }
 
 export async function deleteBooking(id: string): Promise<void> {

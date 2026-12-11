@@ -1,11 +1,27 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { exportBackup } from '../db/backup'
 import { createBooking, listBookings } from '../db/bookings'
 import { db } from '../db/db'
-import { getSettings } from '../settings'
+import { getLastBackupAt, getSettings } from '../settings'
 import { Settings } from './Settings'
+
+const origCanShare = Object.getOwnPropertyDescriptor(navigator, 'canShare')
+const origShare = Object.getOwnPropertyDescriptor(navigator, 'share')
+
+afterEach(() => {
+  if (origCanShare) {
+    Object.defineProperty(navigator, 'canShare', origCanShare)
+  } else {
+    delete (navigator as Partial<Navigator>).canShare
+  }
+  if (origShare) {
+    Object.defineProperty(navigator, 'share', origShare)
+  } else {
+    delete (navigator as Partial<Navigator>).share
+  }
+})
 
 describe('Settings', () => {
   it('T41: saves API key and model, restores valid backup with confirmation, and rejects bad files', async () => {
@@ -66,5 +82,76 @@ describe('Settings', () => {
     expect(
       await screen.findByText('This file is not a Manibook backup.'),
     ).toBeInTheDocument()
+  })
+
+  it('CR1-F6: shows alert without Saved or model change when localStorage write fails', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('QuotaExceededError')
+    })
+
+    render(<Settings />)
+
+    await user.type(screen.getByLabelText('Claude API key'), 'sk-ant-fail')
+    await user.click(screen.getByRole('button', { name: 'Save key' }))
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Could not save. Check that this phone has free storage.',
+    )
+    expect(screen.queryByText('Saved')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('radio', { name: /Claude Haiku 5\.5/ }))
+    expect(
+      screen.getByRole('radio', { name: /Claude Opus 5\.5/ }),
+    ).toBeChecked()
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Could not save. Check that this phone has free storage.',
+    )
+  })
+
+  it('CR1-O4: does not record last backup on cancelled share, records it on download', async () => {
+    const user = userEvent.setup()
+    const shareMock = vi
+      .fn()
+      .mockRejectedValue(new DOMException('cancelled', 'AbortError'))
+
+    Object.defineProperty(navigator, 'canShare', {
+      value: () => true,
+      configurable: true,
+      writable: true,
+    })
+    Object.defineProperty(navigator, 'share', {
+      value: shareMock,
+      configurable: true,
+      writable: true,
+    })
+
+    const { unmount } = render(<Settings />)
+
+    await user.click(screen.getByRole('button', { name: 'Download backup' }))
+    await waitFor(() => {
+      expect(shareMock).toHaveBeenCalledTimes(1)
+    })
+    expect(screen.getByText('No backup yet')).toBeInTheDocument()
+    expect(getLastBackupAt()).toBeNull()
+
+    unmount()
+
+    Object.defineProperty(navigator, 'canShare', {
+      value: undefined,
+      configurable: true,
+      writable: true,
+    })
+    Object.defineProperty(navigator, 'share', {
+      value: undefined,
+      configurable: true,
+      writable: true,
+    })
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+
+    render(<Settings />)
+    await user.click(screen.getByRole('button', { name: 'Download backup' }))
+    expect(await screen.findByText(/^Last backup:/)).toBeInTheDocument()
+    expect(getLastBackupAt()).not.toBeNull()
   })
 })

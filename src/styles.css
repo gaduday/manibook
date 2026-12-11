@@ -426,7 +426,8 @@ button:disabled {
 }
 
 .thumb-remove {
-  min-height: 36px;
+  min-height: 44px;
+  min-width: 44px;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--surface);

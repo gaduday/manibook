@@ -12,7 +12,9 @@ export function downloadFile(file: File): void {
   }, 1000)
 }
 
-export async function shareOrDownload(file: File): Promise<void> {
+export type DeliverFileResult = 'shared' | 'downloaded' | 'cancelled'
+
+export async function deliverFile(file: File): Promise<DeliverFileResult> {
   if (
     typeof navigator.canShare === 'function' &&
     typeof navigator.share === 'function' &&
@@ -20,12 +22,17 @@ export async function shareOrDownload(file: File): Promise<void> {
   ) {
     try {
       await navigator.share({ files: [file] })
-      return
+      return 'shared'
     } catch (err) {
       if ((err as { name?: string } | null)?.name === 'AbortError') {
-        return
+        return 'cancelled'
       }
     }
   }
   downloadFile(file)
+  return 'downloaded'
+}
+
+export async function shareOrDownload(file: File): Promise<void> {
+  await deliverFile(file)
 }

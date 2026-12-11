@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createBooking } from '../db/bookings'
@@ -75,5 +75,36 @@ describe('BookingList', () => {
     await db.bookings.clear()
     render(<BookingList />)
     expect(await screen.findByText('No upcoming bookings')).toBeInTheDocument()
+  })
+
+  it('CR1-F3: updates today after midnight on visibilitychange', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 11, 23, 0))
+
+    const user = userEvent.setup()
+
+    await createBooking({
+      name: 'Lan',
+      network: 'instagram',
+      handle: '@lan',
+      date: '2026-12-11',
+      time: '16:00',
+      note: 'Gel',
+    })
+
+    render(<BookingList />)
+
+    expect(await screen.findByText('Today')).toBeInTheDocument()
+    expect(screen.getByText('Lan')).toBeInTheDocument()
+
+    vi.setSystemTime(new Date(2026, 11, 12, 8, 0))
+    fireEvent(document, new Event('visibilitychange'))
+
+    expect(screen.getByText('No upcoming bookings')).toBeInTheDocument()
+    expect(screen.queryByText('Lan')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('tab', { name: 'Past' }))
+    expect(screen.getByText('Yesterday')).toBeInTheDocument()
+    expect(screen.getByText('Lan')).toBeInTheDocument()
   })
 })

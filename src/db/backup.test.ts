@@ -212,4 +212,37 @@ describe('backup', () => {
     })
     expect(sanitized).not.toHaveProperty('evil')
   })
+
+  it('CR1-F1: skips untrusted backup ids and leaves existing booking untouched', async () => {
+    const existing = {
+      id: 'abc',
+      name: 'Original Lan',
+      network: 'instagram' as const,
+      handle: '@lan',
+      start: '2026-12-14T14:30',
+      note: 'Keep',
+      createdAt: '2026-12-10T00:00:00.000Z',
+      updatedAt: '2026-12-10T00:00:00.000Z',
+    }
+    await db.bookings.put(existing)
+
+    const badIds = [' abc', 'a\nb', '\uD800x', 'a/b', 'a'.repeat(65)]
+    const payload = JSON.stringify({
+      app: 'manibook',
+      version: 1,
+      exportedAt: '2026-12-11T12:00:00.000Z',
+      bookings: badIds.map((id) => ({
+        id,
+        name: 'Overwritten',
+        network: 'instagram',
+        handle: '',
+        start: '2026-12-15T10:00',
+        note: '',
+      })),
+    })
+
+    const result = await importBackup(payload)
+    expect(result).toEqual({ added: 0, updated: 0, skipped: 5 })
+    expect(await getBooking('abc')).toEqual(existing)
+  })
 })

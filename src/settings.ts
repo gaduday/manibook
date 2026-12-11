@@ -32,11 +32,12 @@ function readStorage(key: string): string | null {
   }
 }
 
-function writeStorage(key: string, value: string): void {
+function writeStorage(key: string, value: string): boolean {
   try {
     localStorage.setItem(key, value)
+    return true
   } catch {
-    // Ignore storage errors (e.g., private browsing or quota exceeded)
+    return false
   }
 }
 
@@ -49,20 +50,19 @@ export function getSettings(): { apiKey: string; model: ModelId } {
   }
 }
 
-export function saveApiKey(key: string): void {
-  writeStorage(KEY_API_KEY, key.trim())
+export function saveApiKey(key: string): boolean {
+  return writeStorage(KEY_API_KEY, key.trim())
 }
 
 export function saveModel(id: string): boolean {
   if (!isModelId(id)) return false
-  writeStorage(KEY_MODEL, id)
-  return true
+  return writeStorage(KEY_MODEL, id)
 }
 
 export function getLastBackupAt(): string | null {
   return readStorage(KEY_LAST_BACKUP_AT)
 }
 
-export function setLastBackupAt(iso: string): void {
-  writeStorage(KEY_LAST_BACKUP_AT, iso)
+export function setLastBackupAt(iso: string): boolean {
+  return writeStorage(KEY_LAST_BACKUP_AT, iso)
 }

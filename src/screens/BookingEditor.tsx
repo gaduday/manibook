@@ -54,6 +54,9 @@ export function BookingEditor({
     isEdit ? 'loading' : 'ready',
   )
   const [saving, setSaving] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [actionError, setActionError] = useState<string | null>(null)
+  const busy = saving || deleting
 
   useEffect(() => {
     if (!id) return
@@ -95,6 +98,7 @@ export function BookingEditor({
       return
     }
     setErrors({})
+    setActionError(null)
     setSaving(true)
     try {
       const saved = isEdit
@@ -104,6 +108,8 @@ export function BookingEditor({
         downloadBookingIcs(saved)
       }
       navigate('#/')
+    } catch {
+      setActionError('Could not save. Check that this phone has free storage.')
     } finally {
       setSaving(false)
     }
@@ -117,8 +123,16 @@ export function BookingEditor({
   const handleDelete = async () => {
     if (!id) return
     if (!window.confirm('Delete this booking?')) return
-    await deleteBooking(id)
-    navigate('#/')
+    setActionError(null)
+    setDeleting(true)
+    try {
+      await deleteBooking(id)
+      navigate('#/')
+    } catch {
+      setActionError('Could not delete. Try again.')
+    } finally {
+      setDeleting(false)
+    }
   }
 
   const handleDraft = (draft: BookingInput) => {
@@ -167,11 +181,17 @@ export function BookingEditor({
             >
               <BookingForm value={form} errors={errors} onChange={setForm} />
 
+              {actionError && (
+                <p role="alert" className="alert-error">
+                  {actionError}
+                </p>
+              )}
+
               <div className="action-stack">
                 <button
                   type="submit"
                   className="btn-primary"
-                  disabled={saving}
+                  disabled={busy}
                 >
                   Save
                 </button>
@@ -180,7 +200,7 @@ export function BookingEditor({
                   <button
                     type="button"
                     className="btn-secondary"
-                    disabled={saving}
+                    disabled={busy}
                     onClick={() => void handleSave(true)}
                   >
                     Save &amp; add to Calendar
@@ -192,6 +212,7 @@ export function BookingEditor({
                     <button
                       type="button"
                       className="btn-secondary"
+                      disabled={busy}
                       onClick={handleAddToCalendar}
                     >
                       Add to Calendar
@@ -199,6 +220,7 @@ export function BookingEditor({
                     <button
                       type="button"
                       className="btn-danger"
+                      disabled={busy}
                       onClick={() => void handleDelete()}
                     >
                       Delete

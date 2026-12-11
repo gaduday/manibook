@@ -1,6 +1,11 @@
 import { useEffect, useState } from 'react'
 import { listBookings } from '../db/bookings'
-import { formatDayLabel, formatTime, splitStart } from '../lib/datetime'
+import {
+  formatDayLabel,
+  formatTime,
+  splitStart,
+  toLocalDateString,
+} from '../lib/datetime'
 import { groupBookings } from '../lib/group'
 import { networkLabel } from '../lib/networks'
 import { matchesQuery } from '../lib/search'
@@ -11,7 +16,7 @@ export function BookingList() {
   const [loaded, setLoaded] = useState(false)
   const [view, setView] = useState<'upcoming' | 'past'>('upcoming')
   const [query, setQuery] = useState('')
-  const [today] = useState(() => new Date())
+  const [today, setToday] = useState(() => new Date())
 
   useEffect(() => {
     let cancelled = false
@@ -27,6 +32,33 @@ export function BookingList() {
       })
     return () => {
       cancelled = true
+    }
+  }, [])
+
+  useEffect(() => {
+    const refreshToday = () => {
+      const next = new Date()
+      setToday((prev) =>
+        toLocalDateString(next) === toLocalDateString(prev) ? prev : next,
+      )
+    }
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        refreshToday()
+      }
+    }
+
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    window.addEventListener('focus', refreshToday)
+    window.addEventListener('pageshow', refreshToday)
+    const intervalId = window.setInterval(refreshToday, 60_000)
+
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+      window.removeEventListener('focus', refreshToday)
+      window.removeEventListener('pageshow', refreshToday)
+      window.clearInterval(intervalId)
     }
   }, [])
 

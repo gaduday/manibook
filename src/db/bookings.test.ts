@@ -118,4 +118,15 @@ describe('bookings db', () => {
     expect(await getBooking(bMid.id)).toBeUndefined()
     expect((await listBookings()).map((b) => b.id)).toEqual([bEarly.id, bLate.id])
   })
+
+  it('CR1-O3: keeps delete effective when updateBooking and deleteBooking race', async () => {
+    const created = await createBooking(validInput)
+
+    await Promise.allSettled([
+      updateBooking(created.id, { ...validInput, note: 'Concurrent edit' }),
+      deleteBooking(created.id),
+    ])
+
+    expect(await getBooking(created.id)).toBeUndefined()
+  })
 })

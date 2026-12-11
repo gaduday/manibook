@@ -12,7 +12,11 @@ export function parseHash(hash: string): Route {
   if (path === '/settings') return { name: 'settings' }
   const match = /^\/booking\/(.+)$/.exec(path)
   if (match) {
-    return { name: 'booking', id: decodeURIComponent(match[1]) }
+    try {
+      return { name: 'booking', id: decodeURIComponent(match[1]) }
+    } catch {
+      return { name: 'list' }
+    }
   }
   return { name: 'list' }
 }

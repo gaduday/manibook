@@ -37,13 +37,15 @@ function parseIsoOrFallback(value: unknown, fallback: string): string {
   return fallback
 }
 
+const VALID_BOOKING_ID = /^[A-Za-z0-9_-]{1,64}$/
+
 function sanitizeBooking(raw: unknown, nowIso: string): Booking | null {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
     return null
   }
   const obj = raw as Record<string, unknown>
 
-  if (typeof obj.id !== 'string' || obj.id.trim() === '') return null
+  if (typeof obj.id !== 'string' || !VALID_BOOKING_ID.test(obj.id)) return null
   if (typeof obj.name !== 'string' || obj.name.trim() === '') return null
   if (typeof obj.start !== 'string') return null
 
@@ -53,7 +55,7 @@ function sanitizeBooking(raw: unknown, nowIso: string): Booking | null {
   if (!isValidDate(date) || !isValidTime(time)) return null
 
   return {
-    id: obj.id.trim(),
+    id: obj.id,
     name: obj.name.trim(),
     network: isNetworkId(obj.network) ? obj.network : 'other',
     handle: typeof obj.handle === 'string' ? obj.handle.trim() : '',

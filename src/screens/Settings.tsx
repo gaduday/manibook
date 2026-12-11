@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { exportBackup, importBackup, parseBackup } from '../db/backup'
 import { toLocalDateString } from '../lib/datetime'
-import { shareOrDownload } from '../lib/files'
+import { deliverFile } from '../lib/files'
 import { navigate } from '../lib/router'
 import {
   MODELS,
@@ -12,6 +12,9 @@ import {
   saveModel,
   setLastBackupAt,
 } from '../settings'
+
+const STORAGE_ERROR_MESSAGE =
+  'Could not save. Check that this phone has free storage.'
 
 function formatBackupDate(iso: string): string {
   const dt = new Date(iso)
@@ -29,6 +32,7 @@ export function Settings() {
   const [apiKey, setApiKey] = useState(initial.apiKey)
   const [keySaved, setKeySaved] = useState(false)
   const [model, setModel] = useState<ModelId>(initial.model)
+  const [saveError, setSaveError] = useState<string | null>(null)
   const [lastBackupAt, setLastBackupAtState] = useState<string | null>(() =>
     getLastBackupAt(),
   )
@@ -36,13 +40,21 @@ export function Settings() {
   const [restoreIsError, setRestoreIsError] = useState(false)
 
   const handleSaveKey = () => {
-    saveApiKey(apiKey)
-    setKeySaved(true)
+    if (saveApiKey(apiKey)) {
+      setKeySaved(true)
+      setSaveError(null)
+    } else {
+      setKeySaved(false)
+      setSaveError(STORAGE_ERROR_MESSAGE)
+    }
   }
 
   const handleModelChange = (nextModel: ModelId) => {
     if (saveModel(nextModel)) {
       setModel(nextModel)
+      setSaveError(null)
+    } else {
+      setSaveError(STORAGE_ERROR_MESSAGE)
     }
   }
 
@@ -54,10 +66,12 @@ export function Settings() {
       `manibook-backup-${toLocalDateString(now)}.json`,
       { type: 'application/json' },
     )
-    await shareOrDownload(file)
-    const iso = now.toISOString()
-    setLastBackupAt(iso)
-    setLastBackupAtState(iso)
+    const outcome = await deliverFile(file)
+    if (outcome !== 'cancelled') {
+      const iso = now.toISOString()
+      setLastBackupAt(iso)
+      setLastBackupAtState(iso)
+    }
   }
 
   const handleRestoreFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -131,6 +145,12 @@ export function Settings() {
             Get a key at platform.claude.com → API keys. It stays on this phone.
           </p>
         </section>
+
+        {saveError && (
+          <p role="alert" className="alert-error">
+            {saveError}
+          </p>
+        )}
 
         <section className="card settings-section">
           <fieldset className="model-fieldset">

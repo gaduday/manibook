@@ -2,6 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { createBooking, getBooking, listBookings } from '../db/bookings'
+import { db } from '../db/db'
 import { saveApiKey } from '../settings'
 import { BookingEditor } from './BookingEditor'
 
@@ -151,5 +152,54 @@ describe('BookingEditor', () => {
     // Unknown id shows not found
     render(<BookingEditor id="missing-id" />)
     expect(await screen.findByText('Booking not found')).toBeInTheDocument()
+  })
+
+  it('CR1-O5: shows alert and preserves form and route when save or delete fails', async () => {
+    const user = userEvent.setup()
+    window.location.hash = '#/new'
+    const addSpy = vi
+      .spyOn(db.bookings, 'add')
+      .mockRejectedValue(new Error('QuotaExceededError'))
+
+    const { unmount } = render(<BookingEditor />)
+
+    await user.type(screen.getByLabelText('Name'), 'Lan')
+    await user.type(screen.getByLabelText('Date'), '2026-12-14')
+    await user.type(screen.getByLabelText('Time'), '14:30')
+    await user.type(screen.getByLabelText('Note'), 'Gel')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Could not save. Check that this phone has free storage.',
+    )
+    expect(window.location.hash).toBe('#/new')
+    expect(screen.getByLabelText('Name')).toHaveValue('Lan')
+    expect(screen.getByLabelText('Date')).toHaveValue('2026-12-14')
+    expect(screen.getByLabelText('Time')).toHaveValue('14:30')
+    expect(screen.getByLabelText('Note')).toHaveValue('Gel')
+
+    addSpy.mockRestore()
+    unmount()
+
+    const existing = await createBooking({
+      name: 'Mai',
+      network: 'other',
+      handle: '',
+      date: '2026-12-15',
+      time: '10:00',
+      note: '',
+    })
+    window.location.hash = `#/booking/${existing.id}`
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    vi.spyOn(db.bookings, 'delete').mockRejectedValue(new Error('DeleteFailed'))
+
+    render(<BookingEditor id={existing.id} />)
+    await screen.findByDisplayValue('Mai')
+    await user.click(screen.getByRole('button', { name: 'Delete' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Could not delete. Try again.',
+    )
+    expect(window.location.hash).toBe(`#/booking/${existing.id}`)
   })
 })
