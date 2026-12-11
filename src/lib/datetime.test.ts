@@ -25,6 +25,9 @@ describe('datetime', () => {
   })
 
   it('T2: formats local date strings and joins/splits start timestamps', () => {
+    expect(new Date(2026, 11, 5, 23, 30).toISOString()).toBe(
+      '2026-12-06T05:30:00.000Z',
+    )
     expect(toLocalDateString(new Date(2026, 11, 5, 23, 30))).toBe('2026-12-05')
     expect(toStart('2026-12-14', '09:05')).toBe('2026-12-14T09:05')
     expect(splitStart('2026-12-14T09:05')).toEqual({

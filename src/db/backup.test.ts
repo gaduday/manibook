@@ -119,6 +119,14 @@ describe('backup', () => {
       ['not json', 'not-json'],
       ['{"foo":1}', 'not-backup'],
       ['{"app":"manibook","version":1,"bookings":{}}', 'not-backup'],
+      [
+        JSON.stringify({
+          app: 'other-app',
+          version: 1,
+          bookings: [{ ...existing, name: 'Hacked' }],
+        }),
+        'not-backup',
+      ],
     ]
 
     for (const [input, expectedKind] of cases) {
@@ -202,6 +210,6 @@ describe('backup', () => {
       createdAt: importNow.toISOString(),
       updatedAt: importNow.toISOString(),
     })
-    expect('evil' in (sanitized as Record<string, unknown>)).toBe(false)
+    expect(sanitized).not.toHaveProperty('evil')
   })
 })

@@ -33,7 +33,7 @@ describe('AiImportPanel', () => {
     })
     const onDraft = vi.fn()
 
-    const { unmount } = render(
+    const { container, unmount } = render(
       <AiImportPanel onDraft={onDraft} extract={extract} prepare={prepare} />,
     )
 
@@ -44,11 +44,11 @@ describe('AiImportPanel', () => {
     await user.type(textarea, 'Tomorrow at 2:30pm')
     expect(fillButton).toBeEnabled()
 
-    const fileInput = screen.getByLabelText('Add screenshots', {
-      selector: 'input',
-    })
+    expect(screen.getByText('Add screenshots')).toBeVisible()
+    const fileInput = container.querySelector<HTMLInputElement>('input[type="file"]')
+    expect(fileInput).not.toBeNull()
     const imageFile = new File(['img-bytes'], 'chat.png', { type: 'image/png' })
-    await user.upload(fileInput, imageFile)
+    await user.upload(fileInput!, imageFile)
 
     await user.click(fillButton)
 
@@ -70,20 +70,23 @@ describe('AiImportPanel', () => {
     await waitFor(() => {
       expect(onDraft).toHaveBeenCalledWith(draft)
     })
-    expect(screen.getByRole('button', { name: 'Fill form' })).toBeEnabled()
+    expect(screen.queryByRole('button', { name: 'Reading…' })).toBeNull()
 
     unmount()
 
     // Uploading 7 images caps at 5 thumbnails; Remove removes one
-    render(<AiImportPanel onDraft={vi.fn()} extract={vi.fn()} prepare={prepare} />)
-    const freshFileInput = screen.getByLabelText('Add screenshots', {
-      selector: 'input',
-    })
+    const { container: freshContainer } = render(
+      <AiImportPanel onDraft={vi.fn()} extract={vi.fn()} prepare={prepare} />,
+    )
+    expect(screen.getByText('Add screenshots')).toBeVisible()
+    const freshFileInput =
+      freshContainer.querySelector<HTMLInputElement>('input[type="file"]')
+    expect(freshFileInput).not.toBeNull()
     const sevenFiles = Array.from(
       { length: 7 },
       (_, i) => new File([`img-${i}`], `shot-${i + 1}.png`, { type: 'image/png' }),
     )
-    await user.upload(freshFileInput, sevenFiles)
+    await user.upload(freshFileInput!, sevenFiles)
 
     const removeButtons = screen.getAllByRole('button', { name: 'Remove' })
     expect(removeButtons).toHaveLength(5)

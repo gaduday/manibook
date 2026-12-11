@@ -99,7 +99,8 @@ describe('ics', () => {
     expect(physicalLines[descStartIndex + 1]?.startsWith(' ')).toBe(true)
 
     const unfolded = ics.replace(/\r\n /g, '')
-    expect(unfolded).toContain(`DESCRIPTION:Instagram: @lan\\n${note}`)
+    const unfoldedLines = unfolded.slice(0, -2).split('\r\n')
+    expect(unfoldedLines).toContain(`DESCRIPTION:Instagram: @lan\\n${note}`)
     expect(ics).not.toContain('\uFFFD')
     expect(ics).not.toMatch(
       /([\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF])/,

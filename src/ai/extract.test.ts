@@ -9,8 +9,9 @@ import {
   extractBooking,
   extractErrorMessage,
   parseExtractResponse,
-  type ExtractErrorKind,
 } from './extract'
+
+type ExtractErrorKind = ExtractError['kind']
 
 describe('ai extract', () => {
   it('T25: builds Opus 5.5 request with images, text, fallback beta, and schema', () => {
@@ -73,6 +74,7 @@ describe('ai extract', () => {
       timeZone: 'America/Chicago',
     })
 
+    expect(haikuReq.model).toBe('claude-haiku-5-5')
     expect('betas' in haikuReq).toBe(false)
     expect('fallbacks' in haikuReq).toBe(false)
     expect(haikuReq.messages).toEqual([
@@ -180,12 +182,26 @@ describe('ai extract', () => {
   })
 
   it('T29: throws ExtractError for refusal, max_tokens, missing text block, and invalid JSON', () => {
+    const validJsonText = JSON.stringify({
+      name: 'Lan',
+      network: 'instagram',
+      handle: '@lan',
+      date: '2026-12-14',
+      time: '14:30',
+      note: 'Gel',
+    })
     const cases: Array<[unknown, ExtractErrorKind]> = [
-      [{ stop_reason: 'refusal', content: [] }, 'refused'],
+      [
+        {
+          stop_reason: 'refusal',
+          content: [{ type: 'text', text: validJsonText }],
+        },
+        'refused',
+      ],
       [
         {
           stop_reason: 'max_tokens',
-          content: [{ type: 'text', text: '{"name":"Lan"}' }],
+          content: [{ type: 'text', text: validJsonText }],
         },
         'bad-response',
       ],

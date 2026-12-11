@@ -49,24 +49,30 @@ describe('files', () => {
       })
 
     // 1. canShare true -> share called, no anchor click
+    const canShareOk = vi.fn((data?: ShareData) => data?.files?.[0] === file)
     const shareOk = vi.fn().mockResolvedValue(undefined)
-    setNavigatorShare(() => true, shareOk)
+    setNavigatorShare(canShareOk, shareOk)
     await shareOrDownload(file)
+    expect(canShareOk).toHaveBeenCalledWith({ files: [file] })
     expect(shareOk).toHaveBeenCalledWith({ files: [file] })
     expect(clickSpy).not.toHaveBeenCalled()
 
     // 2. share rejects with AbortError -> resolves, no anchor click
+    const canShareAbort = vi.fn((data?: ShareData) => data?.files?.[0] === file)
     const shareAbort = vi
       .fn()
       .mockRejectedValue(new DOMException('cancelled', 'AbortError'))
-    setNavigatorShare(() => true, shareAbort)
+    setNavigatorShare(canShareAbort, shareAbort)
     await expect(shareOrDownload(file)).resolves.toBeUndefined()
+    expect(canShareAbort).toHaveBeenCalledWith({ files: [file] })
     expect(clickSpy).not.toHaveBeenCalled()
 
     // 3. share rejects with other error -> falls back to anchor click
+    const canShareFail = vi.fn((data?: ShareData) => data?.files?.[0] === file)
     const shareFail = vi.fn().mockRejectedValue(new Error('share failed'))
-    setNavigatorShare(() => true, shareFail)
+    setNavigatorShare(canShareFail, shareFail)
     await shareOrDownload(file)
+    expect(canShareFail).toHaveBeenCalledWith({ files: [file] })
     expect(clickSpy).toHaveBeenCalledTimes(1)
     expect(clicked[0]).toEqual({ download: 'backup.json', href: 'blob:mock-file' })
 
