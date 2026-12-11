@@ -2,7 +2,7 @@
 
 Manibook is a private nail-booking PWA for one user on an iPhone Home Screen. It stores bookings (client name, social network, handle, date, time, note) in IndexedDB on the phone. It fills the booking form from chat screenshots or pasted chat text with the Claude API, called straight from the browser with the user's own key. There is no backend.
 
-- Live site: `https://doaptech.github.io/manibook/` (GitHub Pages, deployed by `.github/workflows/deploy.yml` on push to `main`)
+- Live site: `https://bobeo.me/manibook/`, behind Cloudflare Access. GitHub Pages repo `doaptech/manibook`, deployed by `.github/workflows/deploy.yml` on push to `main`. `doaptech.github.io/manibook/` redirects there (see [[gotchas]]).
 - UI language: English. User-facing install and setup steps are in `README.md`.
 
 ## Stack

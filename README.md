@@ -6,7 +6,7 @@ All booking data stays on your phone in IndexedDB — there is no backend server
 
 ## Install on iPhone
 
-1. Open `https://doaptech.github.io/manibook/` in **Safari**.
+1. Open `https://bobeo.me/manibook/` in **Safari** (`doaptech.github.io/manibook/` forwards there). Sign in to your Cloudflare Access page if it asks.
 2. Tap the **Share** button at the bottom of the screen.
 3. Tap **Add to Home Screen**, then **Add**.
 4. Open **Manibook** from your Home Screen.

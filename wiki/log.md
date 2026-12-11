@@ -17,3 +17,5 @@ Lessons:
 - A failure after a successful save must not block navigation; added to [[conventions]] (review 2, `CR2-O8`).
 - Untrusted input rules (AI reply, backup file, URL hash) collected in [[conventions]] after review 1 found gaps in each.
 - Home Screen apps stay open across midnight; noted in [[gotchas]] (review 1, `CR1-F3`).
+- The live URL is `bobeo.me/manibook/` behind Cloudflare Access, not `doaptech.github.io/manibook/`; noted in [[gotchas]] and `README.md` (found at deploy).
+- Deploy: repo `doaptech/manibook` created, Pages build type `workflow`, first run green on Node 22. Headless Chrome smoke test of `vite preview` passed (create, reload, accent-free search, service worker).
