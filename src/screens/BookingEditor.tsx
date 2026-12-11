@@ -100,19 +100,23 @@ export function BookingEditor({
     setErrors({})
     setActionError(null)
     setSaving(true)
+    let saved: Booking
     try {
-      const saved = isEdit
-        ? await updateBooking(id, form)
-        : await createBooking(form)
-      if (andCalendar) {
-        downloadBookingIcs(saved)
-      }
-      navigate('#/')
+      saved = isEdit ? await updateBooking(id, form) : await createBooking(form)
     } catch {
       setActionError('Could not save. Check that this phone has free storage.')
-    } finally {
       setSaving(false)
+      return
     }
+    if (andCalendar) {
+      try {
+        downloadBookingIcs(saved)
+      } catch {
+        // The booking is saved. The user can retry from its "Add to Calendar" button.
+      }
+    }
+    setSaving(false)
+    navigate('#/')
   }
 
   const handleAddToCalendar = () => {

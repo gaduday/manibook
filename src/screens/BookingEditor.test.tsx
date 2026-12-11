@@ -202,4 +202,24 @@ describe('BookingEditor', () => {
     )
     expect(window.location.hash).toBe(`#/booking/${existing.id}`)
   })
+  it('CR2-O8: a calendar export failure after saving does not report a save error or allow a duplicate', async () => {
+    const user = userEvent.setup()
+    window.location.hash = '#/new'
+    vi.spyOn(URL, 'createObjectURL').mockImplementation(() => {
+      throw new Error('createObjectURL failed')
+    })
+
+    render(<BookingEditor />)
+
+    await user.type(screen.getByLabelText('Name'), 'Lan')
+    await user.type(screen.getByLabelText('Date'), '2026-12-14')
+    await user.type(screen.getByLabelText('Time'), '14:30')
+    await user.click(screen.getByRole('button', { name: 'Save & add to Calendar' }))
+
+    await waitFor(() => {
+      expect(window.location.hash).toBe('#/')
+    })
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(await listBookings()).toHaveLength(1)
+  })
 })
