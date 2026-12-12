@@ -1,25 +1,24 @@
 import { useState } from 'react'
 import { exportBackup, importBackup, parseBackup } from '../db/backup'
+import { LANGS, type Lang } from '../i18n/strings'
+import { useLanguage, useT, useTheme } from '../i18n/useT'
 import { toLocalDateString } from '../lib/datetime'
 import { deliverFile } from '../lib/files'
 import { navigate } from '../lib/router'
 import {
-  MODELS,
-  type ModelId,
+  type Theme,
   getLastBackupAt,
   getSettings,
   saveApiKey,
-  saveModel,
+  saveLanguage,
+  saveTheme,
   setLastBackupAt,
 } from '../settings'
 
-const STORAGE_ERROR_MESSAGE =
-  'Could not save. Check that this phone has free storage.'
-
-function formatBackupDate(iso: string): string {
+function formatBackupDate(iso: string, locale: string): string {
   const dt = new Date(iso)
   if (Number.isNaN(dt.getTime())) return iso
-  return new Intl.DateTimeFormat('en-US', {
+  return new Intl.DateTimeFormat(locale, {
     dateStyle: 'medium',
     timeStyle: 'short',
   })
@@ -28,33 +27,48 @@ function formatBackupDate(iso: string): string {
 }
 
 export function Settings() {
-  const initial = getSettings()
-  const [apiKey, setApiKey] = useState(initial.apiKey)
-  const [keySaved, setKeySaved] = useState(false)
-  const [model, setModel] = useState<ModelId>(initial.model)
-  const [saveError, setSaveError] = useState<string | null>(null)
+  const t = useT()
+  const lang = useLanguage()
+  const theme = useTheme()
+  const initialKey = getSettings().apiKey
+  const [storedKey, setStoredKey] = useState(initialKey)
+  const [apiKey, setApiKey] = useState(initialKey)
+  const [hasSaveError, setHasSaveError] = useState(false)
   const [lastBackupAt, setLastBackupAtState] = useState<string | null>(() =>
     getLastBackupAt(),
   )
-  const [restoreMessage, setRestoreMessage] = useState<string | null>(null)
-  const [restoreIsError, setRestoreIsError] = useState(false)
+  const [restoreResult, setRestoreResult] = useState<
+    | { kind: 'ok'; added: number; updated: number; skipped: number }
+    | { kind: 'error' }
+    | null
+  >(null)
+
+  const keySaved = storedKey !== '' && apiKey === storedKey
 
   const handleSaveKey = () => {
-    if (saveApiKey(apiKey)) {
-      setKeySaved(true)
-      setSaveError(null)
+    const trimmed = apiKey.trim()
+    if (saveApiKey(trimmed)) {
+      setStoredKey(trimmed)
+      setApiKey(trimmed)
+      setHasSaveError(false)
     } else {
-      setKeySaved(false)
-      setSaveError(STORAGE_ERROR_MESSAGE)
+      setHasSaveError(true)
     }
   }
 
-  const handleModelChange = (nextModel: ModelId) => {
-    if (saveModel(nextModel)) {
-      setModel(nextModel)
-      setSaveError(null)
+  const handleLanguageChange = (nextLang: Lang) => {
+    if (saveLanguage(nextLang)) {
+      setHasSaveError(false)
     } else {
-      setSaveError(STORAGE_ERROR_MESSAGE)
+      setHasSaveError(true)
+    }
+  }
+
+  const handleThemeChange = (nextTheme: Theme) => {
+    if (saveTheme(nextTheme)) {
+      setHasSaveError(false)
+    } else {
+      setHasSaveError(true)
     }
   }
 
@@ -79,26 +93,31 @@ export function Settings() {
     e.target.value = ''
     if (!file) return
 
-    setRestoreMessage(null)
-    setRestoreIsError(false)
+    setRestoreResult(null)
 
     try {
       const text = await file.text()
       const parsed = parseBackup(text)
-      const confirmed = window.confirm(
-        `Restore ${parsed.bookings.length} bookings from this backup? Bookings with the same ID will be replaced.`,
-      )
+      const confirmed = window.confirm(t.restoreConfirm(parsed.bookings.length))
       if (!confirmed) return
 
       const result = await importBackup(text)
-      setRestoreMessage(
-        `Added ${result.added}, updated ${result.updated}, skipped ${result.skipped}`,
-      )
+      setRestoreResult({
+        kind: 'ok',
+        added: result.added,
+        updated: result.updated,
+        skipped: result.skipped,
+      })
     } catch {
-      setRestoreIsError(true)
-      setRestoreMessage('This file is not a Manibook backup.')
+      setRestoreResult({ kind: 'error' })
     }
   }
+
+  const themeOptions: ReadonlyArray<{ id: Theme; label: string }> = [
+    { id: 'auto', label: t.themeAuto },
+    { id: 'light', label: t.themeLight },
+    { id: 'dark', label: t.themeDark },
+  ]
 
   return (
     <div className="page">
@@ -108,24 +127,23 @@ export function Settings() {
           className="nav-link"
           onClick={() => navigate('#/')}
         >
-          Back
+          {t.back}
         </button>
-        <h1 className="top-title">Settings</h1>
+        <h1 className="top-title">{t.settings}</h1>
         <span className="top-spacer" aria-hidden="true" />
       </header>
 
       <main className="content">
         <section className="card settings-section">
+          <h2 className="section-title">{t.aiSection}</h2>
+
           <div className="field">
-            <label htmlFor="settings-api-key">Claude API key</label>
+            <label htmlFor="settings-api-key">{t.apiKeyLabel}</label>
             <input
               id="settings-api-key"
               type="password"
               value={apiKey}
-              onChange={(e) => {
-                setApiKey(e.target.value)
-                setKeySaved(false)
-              }}
+              onChange={(e) => setApiKey(e.target.value)}
               autoComplete="off"
             />
           </div>
@@ -136,48 +154,91 @@ export function Settings() {
               className="btn-primary"
               onClick={handleSaveKey}
             >
-              Save key
+              {t.saveKey}
             </button>
-            {keySaved && <span className="status-text">Saved</span>}
+            {keySaved && <span className="status-text">{t.keySaved}</span>}
           </div>
 
           <p className="help-text">
-            Get a key at platform.claude.com → API keys. It stays on this phone.
+            <a
+              href="https://platform.deepseek.com/api_keys"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-link"
+            >
+              {t.getKey}
+            </a>
           </p>
+          <p className="help-text">{t.keyHelp}</p>
         </section>
 
-        {saveError && (
+        {hasSaveError && (
           <p role="alert" className="alert-error">
-            {saveError}
+            {t.saveError}
           </p>
         )}
 
-        <section className="card settings-section">
-          <fieldset className="model-fieldset">
-            <legend>AI model</legend>
-            {MODELS.map((item) => (
-              <label key={item.id} className="model-option">
-                <input
-                  type="radio"
-                  name="ai-model"
-                  value={item.id}
-                  checked={model === item.id}
-                  onChange={() => handleModelChange(item.id)}
-                />
-                <span className="model-text">
-                  <span className="model-label">{item.label}</span>
-                  <span className="model-hint">{item.hint}</span>
-                </span>
-              </label>
+        <section
+          className="card settings-section"
+          aria-labelledby="settings-language-heading"
+        >
+          <h2 id="settings-language-heading" className="section-title">
+            {t.language}
+          </h2>
+          <div
+            role="radiogroup"
+            aria-labelledby="settings-language-heading"
+            className="segmented"
+          >
+            {LANGS.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                role="radio"
+                aria-checked={lang === item.id}
+                className={lang === item.id ? 'seg-btn active' : 'seg-btn'}
+                onClick={() => handleLanguageChange(item.id)}
+              >
+                {item.label}
+              </button>
             ))}
-          </fieldset>
+          </div>
+        </section>
+
+        <section
+          className="card settings-section"
+          aria-labelledby="settings-appearance-heading"
+        >
+          <h2 id="settings-appearance-heading" className="section-title">
+            {t.appearance}
+          </h2>
+          <div
+            role="radiogroup"
+            aria-labelledby="settings-appearance-heading"
+            className="segmented segmented-3"
+          >
+            {themeOptions.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                role="radio"
+                aria-checked={theme === item.id}
+                className={theme === item.id ? 'seg-btn active' : 'seg-btn'}
+                onClick={() => handleThemeChange(item.id)}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
         </section>
 
         <section className="card settings-section">
+          <h2 className="section-title">{t.backupSection}</h2>
+          <p className="help-text">{t.backupHint}</p>
           <p className="backup-status">
             {lastBackupAt
-              ? `Last backup: ${formatBackupDate(lastBackupAt)}`
-              : 'No backup yet'}
+              ? t.lastBackup(formatBackupDate(lastBackupAt, t.locale))
+              : t.noBackup}
           </p>
 
           <div className="action-stack">
@@ -186,11 +247,11 @@ export function Settings() {
               className="btn-primary"
               onClick={() => void handleDownloadBackup()}
             >
-              Download backup
+              {t.downloadBackup}
             </button>
 
             <label className="btn-secondary file-label">
-              Restore from backup
+              {t.restoreBackup}
               <input
                 type="file"
                 accept="application/json,.json"
@@ -200,12 +261,20 @@ export function Settings() {
             </label>
           </div>
 
-          {restoreMessage && (
+          {restoreResult && (
             <p
-              role={restoreIsError ? 'alert' : 'status'}
-              className={restoreIsError ? 'alert-error' : 'status-text'}
+              role={restoreResult.kind === 'error' ? 'alert' : 'status'}
+              className={
+                restoreResult.kind === 'error' ? 'alert-error' : 'status-text'
+              }
             >
-              {restoreMessage}
+              {restoreResult.kind === 'error'
+                ? t.notBackup
+                : t.restoreResult(
+                    restoreResult.added,
+                    restoreResult.updated,
+                    restoreResult.skipped,
+                  )}
             </p>
           )}
         </section>

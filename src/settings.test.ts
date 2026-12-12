@@ -17,7 +17,7 @@ afterEach(() => {
   if (origLanguage) {
     Object.defineProperty(navigator, 'language', origLanguage)
   } else {
-    delete (navigator as Partial<Navigator>).language
+    Reflect.deleteProperty(navigator, 'language')
   }
 })
 

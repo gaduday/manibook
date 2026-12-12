@@ -1,3 +1,5 @@
+import { type Lang, STRINGS } from '../i18n/strings'
+
 export const NETWORKS = [
   { id: 'facebook', label: 'Facebook' },
   { id: 'instagram', label: 'Instagram' },
@@ -18,6 +20,6 @@ export function isNetworkId(x: unknown): x is NetworkId {
   return typeof x === 'string' && NETWORK_IDS.has(x)
 }
 
-export function networkLabel(id: NetworkId): string {
-  return NETWORKS.find((n) => n.id === id)?.label ?? 'Other'
+export function networkLabel(id: NetworkId, lang: Lang = 'en'): string {
+  return STRINGS[lang].networks[id] ?? STRINGS[lang].networks.other
 }

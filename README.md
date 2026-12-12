@@ -1,28 +1,27 @@
 # Manibook
 
-A private nail booking web app designed to live on your iPhone Home Screen. Keep track of client appointments (name, social network, username, date, time, and notes), import booking details from chat screenshots or pasted messages with Claude, export appointments to iPhone Calendar (`.ics` with a 1-hour reminder), and back up or restore your bookings as a JSON file.
+A private nail booking web app designed to live on your iPhone Home Screen. Keep track of client appointments (name, social network, username, date, time, and notes), import booking details from chat screenshots or pasted messages with DeepSeek, export appointments to iPhone Calendar (`.ics` with a 1-hour reminder), and back up or restore your bookings as a JSON file.
 
 All booking data stays on your phone in IndexedDB — there is no backend server or cloud account.
 
 ## Install on iPhone
 
-1. Open `https://bobeo.me/manibook/` in **Safari** (`doaptech.github.io/manibook/` forwards there). Sign in to your Cloudflare Access page if it asks.
+1. Open `https://gaduday.github.io/manibook/` in **Safari**.
 2. Tap the **Share** button at the bottom of the screen.
 3. Tap **Add to Home Screen**, then **Add**.
 4. Open **Manibook** from your Home Screen.
 
-## Set up your Claude API key
+## Set up your DeepSeek API key
 
-1. Go to [platform.claude.com](https://platform.claude.com) → **API keys** and create a key (add a small amount of prepaid credit in Billing).
+1. Go to [platform.deepseek.com](https://platform.deepseek.com/api_keys) → **API keys**, create a key, and top up a few dollars of credit.
 2. In Manibook, tap **Settings**.
-3. Paste your key into **Claude API key** and tap **Save key**. Your key is stored only on this phone and is never included in backup files.
+3. Paste your key into **DeepSeek API key** and tap **Save key**. Your key is stored only on this phone and is never included in backup files.
 
-### AI model costs
+Each AI import costs about 0.1¢.
 
-- **Claude Opus 5.5** (default): most accurate, about 2¢ per import.
-- **Claude Haiku 5.5**: faster, about 0.1¢ per import.
+## Language and Appearance
 
-You can switch between them anytime in **Settings**.
+In **Settings**, you can switch between **English** and **Tiếng Việt** at any time, and choose **Auto**, **Light**, or **Dark** appearance.
 
 ## Backups
 

@@ -12,7 +12,7 @@ afterEach(() => {
   if (origClipboard) {
     Object.defineProperty(navigator, 'clipboard', origClipboard)
   } else {
-    delete (navigator as Partial<Navigator>).clipboard
+    Reflect.deleteProperty(navigator, 'clipboard')
   }
 })
 

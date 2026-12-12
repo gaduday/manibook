@@ -1,27 +1,16 @@
-export const MODELS = [
-  {
-    id: 'claude-opus-5-5',
-    label: 'Claude Opus 5.5',
-    hint: 'Most accurate · about 2¢ per import',
-  },
-  {
-    id: 'claude-haiku-5-5',
-    label: 'Claude Haiku 5.5',
-    hint: 'Faster · about 0.1¢ per import',
-  },
-] as const
+import { type Lang, isLang } from './i18n/strings'
 
-export type ModelId = (typeof MODELS)[number]['id']
+export type Theme = 'auto' | 'light' | 'dark'
 
-const DEFAULT_MODEL: ModelId = 'claude-opus-5-5'
-const KEY_API_KEY = 'manibook.apiKey'
-const KEY_MODEL = 'manibook.model'
+const KEY_API_KEY = 'manibook.deepseekApiKey'
+const KEY_LANGUAGE = 'manibook.language'
+const KEY_THEME = 'manibook.theme'
 const KEY_LAST_BACKUP_AT = 'manibook.lastBackupAt'
 
-const MODEL_IDS = new Set<string>(MODELS.map((m) => m.id))
+const listeners = new Set<() => void>()
 
-function isModelId(value: unknown): value is ModelId {
-  return typeof value === 'string' && MODEL_IDS.has(value)
+function isTheme(value: unknown): value is Theme {
+  return value === 'auto' || value === 'light' || value === 'dark'
 }
 
 function readStorage(key: string): string | null {
@@ -41,12 +30,23 @@ function writeStorage(key: string, value: string): boolean {
   }
 }
 
-export function getSettings(): { apiKey: string; model: ModelId } {
+function notifyListeners(): void {
+  for (const listener of listeners) {
+    listener()
+  }
+}
+
+export function subscribeSettings(listener: () => void): () => void {
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+  }
+}
+
+export function getSettings(): { apiKey: string } {
   const rawKey = readStorage(KEY_API_KEY)
-  const rawModel = readStorage(KEY_MODEL)
   return {
     apiKey: rawKey ? rawKey.trim() : '',
-    model: isModelId(rawModel) ? rawModel : DEFAULT_MODEL,
   }
 }
 
@@ -54,9 +54,33 @@ export function saveApiKey(key: string): boolean {
   return writeStorage(KEY_API_KEY, key.trim())
 }
 
-export function saveModel(id: string): boolean {
-  if (!isModelId(id)) return false
-  return writeStorage(KEY_MODEL, id)
+export function getLanguage(): Lang {
+  const raw = readStorage(KEY_LANGUAGE)
+  if (isLang(raw)) return raw
+  const navLang =
+    typeof navigator !== 'undefined' && typeof navigator.language === 'string'
+      ? navigator.language
+      : ''
+  return navLang.toLowerCase().startsWith('vi') ? 'vi' : 'en'
+}
+
+export function saveLanguage(lang: string): boolean {
+  if (!isLang(lang)) return false
+  if (!writeStorage(KEY_LANGUAGE, lang)) return false
+  notifyListeners()
+  return true
+}
+
+export function getTheme(): Theme {
+  const raw = readStorage(KEY_THEME)
+  return isTheme(raw) ? raw : 'auto'
+}
+
+export function saveTheme(theme: string): boolean {
+  if (!isTheme(theme)) return false
+  if (!writeStorage(KEY_THEME, theme)) return false
+  notifyListeners()
+  return true
 }
 
 export function getLastBackupAt(): string | null {

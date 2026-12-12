@@ -1,22 +1,37 @@
 import type { BookingValidationErrors } from '../db/bookings'
-import { NETWORKS, type NetworkId } from '../lib/networks'
+import { useLanguage, useT } from '../i18n/useT'
+import { NETWORKS, type NetworkId, networkLabel } from '../lib/networks'
 import type { BookingInput } from '../lib/types'
 
 export interface BookingFormProps {
   value: BookingInput
   errors: BookingValidationErrors
   onChange: (next: BookingInput) => void
+  filled?: ReadonlySet<keyof BookingInput>
 }
 
-export function BookingForm({ value, errors, onChange }: BookingFormProps) {
+export function BookingForm({
+  value,
+  errors,
+  onChange,
+  filled,
+}: BookingFormProps) {
+  const t = useT()
+  const lang = useLanguage()
+
   const set = <K extends keyof BookingInput>(key: K, val: BookingInput[K]) => {
     onChange({ ...value, [key]: val })
   }
 
+  const fieldProps = (key: keyof BookingInput) =>
+    filled?.has(key)
+      ? { className: 'field field-filled', 'data-ai-filled': 'true' as const }
+      : { className: 'field' }
+
   return (
     <div className="card form-fields">
-      <div className="field">
-        <label htmlFor="booking-name">Name</label>
+      <div {...fieldProps('name')}>
+        <label htmlFor="booking-name">{t.name}</label>
         <input
           id="booking-name"
           type="text"
@@ -24,11 +39,11 @@ export function BookingForm({ value, errors, onChange }: BookingFormProps) {
           onChange={(e) => set('name', e.target.value)}
           autoComplete="name"
         />
-        {errors.name && <p className="field-error">{errors.name}</p>}
+        {errors.name && <p className="field-error">{t.errName}</p>}
       </div>
 
-      <div className="field">
-        <label htmlFor="booking-network">Network</label>
+      <div {...fieldProps('network')}>
+        <label htmlFor="booking-network">{t.network}</label>
         <select
           id="booking-network"
           value={value.network}
@@ -36,14 +51,14 @@ export function BookingForm({ value, errors, onChange }: BookingFormProps) {
         >
           {NETWORKS.map((n) => (
             <option key={n.id} value={n.id}>
-              {n.label}
+              {networkLabel(n.id, lang)}
             </option>
           ))}
         </select>
       </div>
 
-      <div className="field">
-        <label htmlFor="booking-handle">Username or link</label>
+      <div {...fieldProps('handle')}>
+        <label htmlFor="booking-handle">{t.handle}</label>
         <input
           id="booking-handle"
           type="text"
@@ -55,31 +70,31 @@ export function BookingForm({ value, errors, onChange }: BookingFormProps) {
       </div>
 
       <div className="field-row">
-        <div className="field">
-          <label htmlFor="booking-date">Date</label>
+        <div {...fieldProps('date')}>
+          <label htmlFor="booking-date">{t.date}</label>
           <input
             id="booking-date"
             type="date"
             value={value.date}
             onChange={(e) => set('date', e.target.value)}
           />
-          {errors.date && <p className="field-error">{errors.date}</p>}
+          {errors.date && <p className="field-error">{t.errDate}</p>}
         </div>
 
-        <div className="field">
-          <label htmlFor="booking-time">Time</label>
+        <div {...fieldProps('time')}>
+          <label htmlFor="booking-time">{t.time}</label>
           <input
             id="booking-time"
             type="time"
             value={value.time}
             onChange={(e) => set('time', e.target.value)}
           />
-          {errors.time && <p className="field-error">{errors.time}</p>}
+          {errors.time && <p className="field-error">{t.errTime}</p>}
         </div>
       </div>
 
-      <div className="field">
-        <label htmlFor="booking-note">Note</label>
+      <div {...fieldProps('note')}>
+        <label htmlFor="booking-note">{t.note}</label>
         <textarea
           id="booking-note"
           rows={3}

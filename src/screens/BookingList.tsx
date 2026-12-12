@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { listBookings } from '../db/bookings'
+import { useLanguage, useT } from '../i18n/useT'
 import {
   formatDayLabel,
   formatTime,
@@ -12,6 +13,8 @@ import { matchesQuery } from '../lib/search'
 import type { Booking } from '../lib/types'
 
 export function BookingList() {
+  const t = useT()
+  const lang = useLanguage()
   const [bookings, setBookings] = useState<Booking[]>([])
   const [loaded, setLoaded] = useState(false)
   const [view, setView] = useState<'upcoming' | 'past'>('upcoming')
@@ -70,12 +73,12 @@ export function BookingList() {
       <header className="top-bar">
         <h1 className="app-title">Manibook</h1>
         <a href="#/settings" className="nav-link">
-          Settings
+          {t.settings}
         </a>
       </header>
 
       <main className="content">
-        <div role="tablist" className="segmented" aria-label="Booking view">
+        <div role="tablist" className="segmented" aria-label={t.bookingView}>
           <button
             type="button"
             role="tab"
@@ -83,7 +86,7 @@ export function BookingList() {
             className={view === 'upcoming' ? 'seg-btn active' : 'seg-btn'}
             onClick={() => setView('upcoming')}
           >
-            Upcoming
+            {t.upcoming}
           </button>
           <button
             type="button"
@@ -92,15 +95,15 @@ export function BookingList() {
             className={view === 'past' ? 'seg-btn active' : 'seg-btn'}
             onClick={() => setView('past')}
           >
-            Past
+            {t.past}
           </button>
         </div>
 
         <div className="search-wrap">
           <input
             type="search"
-            aria-label="Search"
-            placeholder="Search"
+            aria-label={t.search}
+            placeholder={t.search}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             className="search-input"
@@ -108,20 +111,34 @@ export function BookingList() {
         </div>
 
         {loaded && groups.length === 0 && (
-          <p className="empty-state">
-            {view === 'upcoming' ? 'No upcoming bookings' : 'No past bookings'}
-          </p>
+          bookings.length === 0 ? (
+            <div className="empty-state empty-first-run">
+              <p className="empty-title">{t.firstRunTitle}</p>
+              <p className="empty-hint">{t.firstRunHint}</p>
+            </div>
+          ) : (
+            <p className="empty-state">
+              {query.trim() !== ''
+                ? t.noMatch
+                : view === 'upcoming'
+                  ? t.noUpcoming
+                  : t.noPast}
+            </p>
+          )
         )}
 
         {groups.map((group) => (
           <section key={group.date} className="day-group">
-            <h2 className="day-heading">{formatDayLabel(group.date, today)}</h2>
+            <h2 className="day-heading">
+              {formatDayLabel(group.date, today, lang)}
+            </h2>
             <ul className="booking-list card">
               {group.bookings.map((booking) => {
                 const { time } = splitStart(booking.start)
+                const netLabel = networkLabel(booking.network, lang)
                 const meta = booking.handle
-                  ? `${networkLabel(booking.network)} · ${booking.handle}`
-                  : networkLabel(booking.network)
+                  ? `${netLabel} · ${booking.handle}`
+                  : netLabel
                 const firstNoteLine = booking.note.split(/\r?\n/)[0]?.trim()
 
                 return (
@@ -130,7 +147,9 @@ export function BookingList() {
                       href={`#/booking/${encodeURIComponent(booking.id)}`}
                       className="booking-row"
                     >
-                      <span className="booking-time">{formatTime(time)}</span>
+                      <span className="booking-time">
+                        {formatTime(time, lang)}
+                      </span>
                       <span className="booking-main">
                         <span className="booking-name">{booking.name}</span>
                         <span className="booking-meta">{meta}</span>
@@ -148,7 +167,8 @@ export function BookingList() {
       </main>
 
       <a href="#/new" className="fab">
-        New booking
+        <span aria-hidden="true">+</span>
+        {t.newBooking}
       </a>
     </div>
   )

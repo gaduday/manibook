@@ -1,3 +1,4 @@
+import { type Lang, STRINGS } from '../i18n/strings'
 import { splitStart } from './datetime'
 import { networkLabel } from './networks'
 import { normalizeText } from './search'
@@ -61,13 +62,14 @@ export interface BuildIcsOptions {
   now: Date
   durationMin?: number
   alarmMinBefore?: number
+  lang?: Lang
 }
 
 export function buildIcs(
   booking: Booking,
-  { now, durationMin = 60, alarmMinBefore = 60 }: BuildIcsOptions,
+  { now, durationMin = 60, alarmMinBefore = 60, lang = 'en' }: BuildIcsOptions,
 ): string {
-  const net = networkLabel(booking.network)
+  const net = networkLabel(booking.network, lang)
   const headerLine = booking.handle ? `${net}: ${booking.handle}` : net
   const rawDescription = booking.note ? `${headerLine}\n${booking.note}` : headerLine
 
@@ -85,7 +87,7 @@ export function buildIcs(
     `DESCRIPTION:${escapeIcsText(rawDescription)}`,
     'BEGIN:VALARM',
     'ACTION:DISPLAY',
-    'DESCRIPTION:Reminder',
+    `DESCRIPTION:${escapeIcsText(STRINGS[lang].reminder)}`,
     `TRIGGER:-PT${alarmMinBefore}M`,
     'END:VALARM',
     'END:VEVENT',

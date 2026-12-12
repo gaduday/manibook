@@ -1,3 +1,5 @@
+import { type Lang, STRINGS } from '../i18n/strings'
+
 function pad2(n: number): string {
   return String(n).padStart(2, '0')
 }
@@ -35,7 +37,7 @@ export function splitStart(start: string): { date: string; time: string } {
 export function formatDayLabel(
   date: string,
   today: Date,
-  locale = 'en-US',
+  lang: Lang = 'en',
 ): string {
   const [y, m, d] = date.split('-').map(Number)
   const targetUtc = Date.UTC(y, m - 1, d)
@@ -46,9 +48,10 @@ export function formatDayLabel(
   )
   const diffDays = Math.round((targetUtc - todayUtc) / 86_400_000)
 
-  if (diffDays === 0) return 'Today'
-  if (diffDays === 1) return 'Tomorrow'
-  if (diffDays === -1) return 'Yesterday'
+  const t = STRINGS[lang]
+  if (diffDays === 0) return t.today
+  if (diffDays === 1) return t.tomorrow
+  if (diffDays === -1) return t.yesterday
 
   const localDate = new Date(y, m - 1, d)
   const options: Intl.DateTimeFormatOptions = {
@@ -57,14 +60,16 @@ export function formatDayLabel(
     day: 'numeric',
     ...(y !== today.getFullYear() ? { year: 'numeric' } : {}),
   }
-  return normalizeSpaces(new Intl.DateTimeFormat(locale, options).format(localDate))
+  return normalizeSpaces(
+    new Intl.DateTimeFormat(t.locale, options).format(localDate),
+  )
 }
 
-export function formatTime(time: string, locale = 'en-US'): string {
+export function formatTime(time: string, lang: Lang = 'en'): string {
   const [h, min] = time.split(':').map(Number)
   const dt = new Date(2000, 0, 1, h, min)
   return normalizeSpaces(
-    new Intl.DateTimeFormat(locale, {
+    new Intl.DateTimeFormat(STRINGS[lang].locale, {
       hour: 'numeric',
       minute: '2-digit',
     }).format(dt),

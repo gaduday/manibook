@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { extractBooking } from '../ai/extract'
 import { prepareImage } from '../ai/image'
 import { AiImportPanel } from '../components/AiImportPanel'
@@ -11,6 +11,9 @@ import {
   updateBooking,
   validateBookingInput,
 } from '../db/bookings'
+import type { Lang } from '../i18n/strings'
+import { useLanguage, useT } from '../i18n/useT'
+import { contactLink } from '../lib/contact'
 import { splitStart } from '../lib/datetime'
 import { downloadFile } from '../lib/files'
 import { buildIcs, icsFileName } from '../lib/ics'
@@ -27,14 +30,23 @@ const EMPTY_FORM: BookingInput = {
   note: '',
 }
 
+const BOOKING_FIELDS: ReadonlyArray<keyof BookingInput> = [
+  'name',
+  'network',
+  'handle',
+  'date',
+  'time',
+  'note',
+]
+
 export interface BookingEditorProps {
   id?: string
   extract?: typeof extractBooking
   prepare?: typeof prepareImage
 }
 
-function downloadBookingIcs(booking: Booking) {
-  const content = buildIcs(booking, { now: new Date() })
+function downloadBookingIcs(booking: Booking, lang: Lang) {
+  const content = buildIcs(booking, { now: new Date(), lang })
   const file = new File([content], icsFileName(booking), {
     type: 'text/calendar;charset=utf-8',
   })
@@ -46,6 +58,8 @@ export function BookingEditor({
   extract = extractBooking,
   prepare = prepareImage,
 }: BookingEditorProps) {
+  const t = useT()
+  const lang = useLanguage()
   const isEdit = id !== undefined
   const [form, setForm] = useState<BookingInput>(EMPTY_FORM)
   const [errors, setErrors] = useState<BookingValidationErrors>({})
@@ -55,7 +69,12 @@ export function BookingEditor({
   )
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState(false)
-  const [actionError, setActionError] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<'save' | 'delete' | null>(null)
+  const [filled, setFilled] = useState<ReadonlySet<keyof BookingInput>>(
+    () => new Set(),
+  )
+  const [filledCount, setFilledCount] = useState<number | null>(null)
+  const formRef = useRef<HTMLFormElement>(null)
   const busy = saving || deleting
 
   useEffect(() => {
@@ -104,13 +123,13 @@ export function BookingEditor({
     try {
       saved = isEdit ? await updateBooking(id, form) : await createBooking(form)
     } catch {
-      setActionError('Could not save. Check that this phone has free storage.')
+      setActionError('save')
       setSaving(false)
       return
     }
     if (andCalendar) {
       try {
-        downloadBookingIcs(saved)
+        downloadBookingIcs(saved, lang)
       } catch {
         // The booking is saved. The user can retry from its "Add to Calendar" button.
       }
@@ -121,49 +140,62 @@ export function BookingEditor({
 
   const handleAddToCalendar = () => {
     if (!loadedBooking) return
-    downloadBookingIcs(loadedBooking)
+    downloadBookingIcs(loadedBooking, lang)
   }
 
   const handleDelete = async () => {
     if (!id) return
-    if (!window.confirm('Delete this booking?')) return
+    if (!window.confirm(t.deleteConfirm)) return
     setActionError(null)
     setDeleting(true)
     try {
       await deleteBooking(id)
       navigate('#/')
     } catch {
-      setActionError('Could not delete. Try again.')
+      setActionError('delete')
     } finally {
       setDeleting(false)
     }
   }
 
   const handleDraft = (draft: BookingInput) => {
-    setForm((prev) => mergeDraft(prev, draft))
+    const next = mergeDraft(form, draft)
+    const changed = new Set<keyof BookingInput>()
+    for (const key of BOOKING_FIELDS) {
+      if (next[key] !== form[key]) {
+        changed.add(key)
+      }
+    }
+    setForm(next)
+    setFilled(changed)
+    setFilledCount(changed.size)
     setErrors({})
+    formRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
   }
 
+  const quickContact =
+    isEdit && loadedBooking
+      ? contactLink(loadedBooking.network, loadedBooking.handle)
+      : null
+
   return (
-    <div className="page">
+    <div className="page page-editor">
       <header className="top-bar">
         <button
           type="button"
           className="nav-link"
           onClick={() => navigate('#/')}
         >
-          Back
+          {t.back}
         </button>
-        <h1 className="top-title">{isEdit ? 'Booking' : 'New booking'}</h1>
+        <h1 className="top-title">{isEdit ? t.bookingTitle : t.newBooking}</h1>
         <span className="top-spacer" aria-hidden="true" />
       </header>
 
       <main className="content">
-        {status === 'loading' && <p className="empty-state">Loading…</p>}
+        {status === 'loading' && <p className="empty-state">{t.loading}</p>}
 
-        {status === 'not-found' && (
-          <p className="empty-state">Booking not found</p>
-        )}
+        {status === 'not-found' && <p className="empty-state">{t.notFound}</p>}
 
         {status === 'ready' && (
           <>
@@ -175,7 +207,37 @@ export function BookingEditor({
               />
             )}
 
+            {isEdit && (
+              <div className="quick-actions">
+                {quickContact && (
+                  <a
+                    href={quickContact.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn-secondary quick-action-link"
+                  >
+                    {quickContact.kind === 'call' ? t.call : t.message}
+                  </a>
+                )}
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  disabled={busy}
+                  onClick={handleAddToCalendar}
+                >
+                  {t.addToCalendar}
+                </button>
+              </div>
+            )}
+
+            {filledCount !== null && (
+              <p role="status" className="status-text">
+                {t.filled(filledCount)}
+              </p>
+            )}
+
             <form
+              ref={formRef}
               noValidate
               onSubmit={(e) => {
                 e.preventDefault()
@@ -183,21 +245,26 @@ export function BookingEditor({
               }}
               className="editor-form"
             >
-              <BookingForm value={form} errors={errors} onChange={setForm} />
+              <BookingForm
+                value={form}
+                errors={errors}
+                onChange={setForm}
+                filled={filled}
+              />
 
               {actionError && (
                 <p role="alert" className="alert-error">
-                  {actionError}
+                  {actionError === 'save' ? t.saveError : t.deleteError}
                 </p>
               )}
 
-              <div className="action-stack">
+              <div className="action-bar">
                 <button
                   type="submit"
                   className="btn-primary"
                   disabled={busy}
                 >
-                  Save
+                  {t.save}
                 </button>
 
                 {!isEdit && (
@@ -207,32 +274,24 @@ export function BookingEditor({
                     disabled={busy}
                     onClick={() => void handleSave(true)}
                   >
-                    Save &amp; add to Calendar
+                    {t.saveAndCalendar}
                   </button>
-                )}
-
-                {isEdit && (
-                  <>
-                    <button
-                      type="button"
-                      className="btn-secondary"
-                      disabled={busy}
-                      onClick={handleAddToCalendar}
-                    >
-                      Add to Calendar
-                    </button>
-                    <button
-                      type="button"
-                      className="btn-danger"
-                      disabled={busy}
-                      onClick={() => void handleDelete()}
-                    >
-                      Delete
-                    </button>
-                  </>
                 )}
               </div>
             </form>
+
+            {isEdit && (
+              <div className="danger-zone">
+                <button
+                  type="button"
+                  className="btn-danger"
+                  disabled={busy}
+                  onClick={() => void handleDelete()}
+                >
+                  {t.delete}
+                </button>
+              </div>
+            )}
           </>
         )}
       </main>
