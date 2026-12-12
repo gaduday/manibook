@@ -193,9 +193,12 @@ export function AiImportPanel({
                 <button
                   type="button"
                   className="thumb-remove"
+                  aria-label={t.remove}
                   onClick={() => handleRemove(item.id)}
                 >
-                  {t.remove}
+                  <span className="thumb-remove-badge" aria-hidden="true">
+                    ×
+                  </span>
                 </button>
               </li>
             ))}

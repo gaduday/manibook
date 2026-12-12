@@ -125,6 +125,20 @@ export function BookingEditor({
     const validation = validateBookingInput(form)
     if (!validation.ok) {
       setErrors(validation.errors)
+      const firstInvalidId = validation.errors.name
+        ? 'booking-name'
+        : validation.errors.date
+          ? 'booking-date'
+          : validation.errors.time
+            ? 'booking-time'
+            : null
+      if (firstInvalidId) {
+        const target = formRef.current?.querySelector<HTMLElement>(
+          `#${firstInvalidId}`,
+        )
+        target?.focus({ preventScroll: true })
+        target?.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
+      }
       return
     }
     setErrors({})

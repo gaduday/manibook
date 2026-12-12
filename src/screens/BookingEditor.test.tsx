@@ -419,4 +419,19 @@ describe('BookingEditor', () => {
       'data-ai-filled',
     )
   })
+
+  it('DS-T25: focuses the first invalid field on Save validation failure', async () => {
+    const user = userEvent.setup()
+    window.location.hash = '#/new'
+
+    render(<BookingEditor />)
+
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(screen.getByLabelText('Name')).toHaveFocus()
+    expect(screen.getByText('Enter a name')).toBeInTheDocument()
+
+    await user.type(screen.getByLabelText('Name'), 'Lan')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(screen.getByLabelText('Date')).toHaveFocus()
+  })
 })

@@ -11,6 +11,7 @@
   --accent-tint: rgba(214, 51, 108, 0.16);
   --danger: #d92d20;
   --danger-tint: rgba(217, 45, 32, 0.1);
+  --thumb-badge-bg: rgba(28, 28, 30, 0.82);
   --radius: 14px;
   color-scheme: light dark;
 }
@@ -29,6 +30,7 @@
     --accent-tint: rgba(230, 73, 128, 0.22);
     --danger: #ff5a52;
     --danger-tint: rgba(255, 90, 82, 0.16);
+    --thumb-badge-bg: rgba(58, 58, 60, 0.92);
   }
 }
 
@@ -45,6 +47,7 @@
   --accent-tint: rgba(230, 73, 128, 0.22);
   --danger: #ff5a52;
   --danger-tint: rgba(255, 90, 82, 0.16);
+  --thumb-badge-bg: rgba(58, 58, 60, 0.92);
   color-scheme: dark;
 }
 
@@ -600,44 +603,70 @@ button:disabled {
 }
 
 .thumb-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  display: flex;
+  flex-wrap: nowrap;
   gap: 8px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   list-style: none;
   margin: 0;
-  padding: 0;
+  padding: 8px 8px 2px 0;
 }
 
 .thumb-item {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+  position: relative;
+  flex: 0 0 auto;
+  width: 64px;
+  height: 96px;
 }
 
 .thumb-img {
-  width: 100%;
-  aspect-ratio: 3 / 4;
+  display: block;
+  width: 64px;
+  height: 96px;
   object-fit: cover;
-  border-radius: 8px;
+  border-radius: 10px;
   border: 1px solid var(--border);
 }
 
 .thumb-remove {
-  min-height: 44px;
-  min-width: 44px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface);
-  color: var(--danger);
-  font-size: 13px;
-  font-weight: 500;
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  background: transparent;
   cursor: pointer;
-  transition: transform 80ms ease, background-color 80ms ease;
+  transition: transform 80ms ease;
+}
+
+.thumb-remove-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  background: var(--thumb-badge-bg);
+  border: 1.5px solid var(--surface);
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
 }
 
 .thumb-remove:active {
-  background: var(--danger-tint);
-  transform: scale(0.98);
+  transform: scale(0.92);
+}
+
+.thumb-remove:active .thumb-remove-badge {
+  background: var(--danger);
 }
 
 @media (prefers-reduced-motion: reduce) {
