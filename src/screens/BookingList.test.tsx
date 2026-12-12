@@ -74,7 +74,7 @@ describe('BookingList', () => {
     // Empty DB shows empty state
     await db.bookings.clear()
     render(<BookingList />)
-    expect(await screen.findByText('No upcoming bookings')).toBeInTheDocument()
+    expect(await screen.findByText('No bookings yet')).toBeInTheDocument()
   })
 
   it('CR1-F3: updates today after midnight on visibilitychange', async () => {
@@ -124,7 +124,9 @@ describe('BookingList', () => {
 
     render(<BookingList />)
 
-    expect(await screen.findByText('Hôm nay')).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: 'Hôm nay' }),
+    ).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Sắp tới' })).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Đã qua' })).toBeInTheDocument()
     expect(screen.getByText('14:30')).toBeInTheDocument()

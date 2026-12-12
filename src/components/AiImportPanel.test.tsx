@@ -122,7 +122,7 @@ describe('AiImportPanel', () => {
     await user.click(screen.getByRole('button', { name: 'Fill form' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Your Claude API key was not accepted. Check it in Settings.',
+      'Your DeepSeek API key was not accepted. Check it in Settings.',
     )
     expect(onDraft1).not.toHaveBeenCalled()
     expect(screen.getByRole('button', { name: 'Fill form' })).toBeEnabled()
@@ -190,12 +190,15 @@ describe('AiImportPanel', () => {
     expect(Object.keys(arg).sort()).toEqual(['apiKey', 'images', 'text'])
   })
 
-  it('DS-T17: adds pasted image files from chat textarea and leaves text-only paste alone', () => {
+  it('DS-T17: adds pasted image files from chat textarea and leaves text-only paste alone', async () => {
+    const user = userEvent.setup()
+
     render(
       <AiImportPanel onDraft={vi.fn()} extract={vi.fn()} prepare={vi.fn()} />,
     )
 
     const textarea = screen.getByLabelText('Paste chat text')
+    await user.type(textarea, 'Hẹn mai 2h')
 
     const textOnlyEvent = createEvent.paste(textarea)
     Object.defineProperty(textOnlyEvent, 'clipboardData', {
@@ -214,7 +217,7 @@ describe('AiImportPanel', () => {
 
     expect(imageEvent.defaultPrevented).toBe(true)
     expect(screen.getByAltText('Screenshot 1')).toBeInTheDocument()
-    expect(textarea).toHaveValue('')
+    expect(textarea).toHaveValue('Hẹn mai 2h')
   })
 
   it('DS-T18: supports Paste screenshot button via navigator.clipboard.read and handles missing/empty/rejected clipboard', async () => {

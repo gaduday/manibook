@@ -159,20 +159,22 @@ describe('Settings', () => {
     await user.click(screen.getByRole('button', { name: 'Save key' }))
 
     expect(getSettings().apiKey).toBe('sk-ds-1')
-    expect(screen.getByText('Key saved ✓')).toBeInTheDocument()
+    expect(screen.getByText('Key saved ✓')).toBeVisible()
 
     await user.type(keyInput, '2')
-    expect(screen.queryByText('Key saved ✓')).not.toBeInTheDocument()
+    const savedAfterEdit = screen.queryByText('Key saved ✓')
+    if (savedAfterEdit) {
+      expect(savedAfterEdit).not.toBeVisible()
+    }
 
     unmount()
     render(<Settings />)
 
-    expect(screen.getByText('Key saved ✓')).toBeInTheDocument()
+    expect(screen.getByText('Key saved ✓')).toBeVisible()
 
-    const radios = screen.queryAllByRole('radio')
-    for (const radio of radios) {
-      expect(radio.textContent ?? '').not.toMatch(/claude|opus|haiku/i)
-    }
+    expect(
+      screen.queryAllByRole('radio', { name: /claude|opus|haiku/i }),
+    ).toHaveLength(0)
 
     const keyLink = screen.getByRole('link', {
       name: 'Get a key at platform.deepseek.com',

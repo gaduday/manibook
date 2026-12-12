@@ -55,7 +55,7 @@ describe('i18n strings', () => {
       'The AI found nothing to fill. Fill the form by hand.',
     )
     expect(extractErrorMessage('no-balance', 'vi')).toBe(
-      STRINGS.vi.extractErrors['no-balance'],
+      'Tài khoản DeepSeek đã hết tiền. Hãy nạp thêm tại platform.deepseek.com.',
     )
   })
 })

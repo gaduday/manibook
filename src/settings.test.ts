@@ -59,18 +59,22 @@ describe('settings', () => {
     const unsubscribe = subscribeSettings(listener)
 
     expect(saveLanguage('vi')).toBe(true)
+    expect(localStorage.getItem('manibook.language')).toBe('vi')
     expect(getLanguage()).toBe('vi')
     expect(listener).toHaveBeenCalledTimes(1)
 
     expect(saveTheme('dark')).toBe(true)
+    expect(localStorage.getItem('manibook.theme')).toBe('dark')
     expect(getTheme()).toBe('dark')
     expect(listener).toHaveBeenCalledTimes(2)
 
     expect(saveLanguage('fr')).toBe(false)
+    expect(localStorage.getItem('manibook.language')).toBe('vi')
     expect(getLanguage()).toBe('vi')
     expect(listener).toHaveBeenCalledTimes(2)
 
     expect(saveTheme('blue')).toBe(false)
+    expect(localStorage.getItem('manibook.theme')).toBe('dark')
     expect(getTheme()).toBe('dark')
     expect(listener).toHaveBeenCalledTimes(2)
 
