@@ -237,4 +237,42 @@ describe('Settings', () => {
       'true',
     )
   })
+
+  it('DS-T24: shows save error and keeps No backup yet when persisting lastBackupAt fails', async () => {
+    const user = userEvent.setup()
+
+    Object.defineProperty(navigator, 'canShare', {
+      value: undefined,
+      configurable: true,
+      writable: true,
+    })
+    Object.defineProperty(navigator, 'share', {
+      value: undefined,
+      configurable: true,
+      writable: true,
+    })
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+
+    const origSetItem = Storage.prototype.setItem
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
+      this: Storage,
+      key: string,
+      value: string,
+    ) {
+      if (key === 'manibook.lastBackupAt') {
+        throw new Error('QuotaExceededError')
+      }
+      return origSetItem.call(this, key, value)
+    })
+
+    render(<Settings />)
+
+    await user.click(screen.getByRole('button', { name: 'Download backup' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Could not save. Check that this phone has free storage.',
+    )
+    expect(screen.getByText('No backup yet')).toBeInTheDocument()
+    expect(getLastBackupAt()).toBeNull()
+  })
 })

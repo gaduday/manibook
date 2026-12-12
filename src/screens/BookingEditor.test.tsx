@@ -356,4 +356,67 @@ describe('BookingEditor', () => {
     ).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Call' })).not.toBeInTheDocument()
   })
+
+  it('DS-T23: merges AI draft against edits made while loading without losing typed fields', async () => {
+    const user = userEvent.setup()
+    saveApiKey('sk-1')
+    window.location.hash = '#/new'
+
+    let resolveExtract!: (value: {
+      name: string
+      network: 'other'
+      handle: string
+      date: string
+      time: string
+      note: string
+    }) => void
+    const extract = vi.fn(
+      () =>
+        new Promise<{
+          name: string
+          network: 'other'
+          handle: string
+          date: string
+          time: string
+          note: string
+        }>((resolve) => {
+          resolveExtract = resolve
+        }),
+    )
+
+    render(<BookingEditor extract={extract} />)
+
+    await user.type(screen.getByLabelText('Paste chat text'), 'Lan booking')
+    await user.click(screen.getByRole('button', { name: 'Fill form' }))
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Reading…' })).toBeDisabled()
+    })
+
+    await user.type(screen.getByLabelText('Note'), 'Hẹn mai 2h')
+
+    resolveExtract({
+      name: 'Lan',
+      network: 'other',
+      handle: '',
+      date: '',
+      time: '',
+      note: '',
+    })
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Name')).toHaveValue('Lan')
+    })
+    expect(screen.getByLabelText('Note')).toHaveValue('Hẹn mai 2h')
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Filled 1 field. Check it, then tap Save.',
+    )
+    expect(screen.getByLabelText('Name').closest('.field')).toHaveAttribute(
+      'data-ai-filled',
+      'true',
+    )
+    expect(screen.getByLabelText('Note').closest('.field')).not.toHaveAttribute(
+      'data-ai-filled',
+    )
+  })
 })

@@ -39,6 +39,8 @@ const BOOKING_FIELDS: ReadonlyArray<keyof BookingInput> = [
   'note',
 ]
 
+const FORM_ID = 'booking-editor-form'
+
 export interface BookingEditorProps {
   id?: string
   extract?: typeof extractBooking
@@ -62,6 +64,7 @@ export function BookingEditor({
   const lang = useLanguage()
   const isEdit = id !== undefined
   const [form, setForm] = useState<BookingInput>(EMPTY_FORM)
+  const latestFormRef = useRef<BookingInput>(EMPTY_FORM)
   const [errors, setErrors] = useState<BookingValidationErrors>({})
   const [loadedBooking, setLoadedBooking] = useState<Booking | null>(null)
   const [status, setStatus] = useState<'loading' | 'ready' | 'not-found'>(
@@ -73,9 +76,15 @@ export function BookingEditor({
   const [filled, setFilled] = useState<ReadonlySet<keyof BookingInput>>(
     () => new Set(),
   )
+  const [fillRound, setFillRound] = useState(0)
   const [filledCount, setFilledCount] = useState<number | null>(null)
   const formRef = useRef<HTMLFormElement>(null)
   const busy = saving || deleting
+
+  const handleFormChange = (next: BookingInput) => {
+    latestFormRef.current = next
+    setForm(next)
+  }
 
   useEffect(() => {
     if (!id) return
@@ -90,15 +99,17 @@ export function BookingEditor({
           return
         }
         const { date, time } = splitStart(found.start)
-        setLoadedBooking(found)
-        setForm({
+        const loadedForm: BookingInput = {
           name: found.name,
           network: found.network,
           handle: found.handle,
           date,
           time,
           note: found.note,
-        })
+        }
+        setLoadedBooking(found)
+        latestFormRef.current = loadedForm
+        setForm(loadedForm)
         setStatus('ready')
       })
       .catch(() => {
@@ -159,15 +170,18 @@ export function BookingEditor({
   }
 
   const handleDraft = (draft: BookingInput) => {
-    const next = mergeDraft(form, draft)
+    const current = latestFormRef.current
+    const next = mergeDraft(current, draft)
     const changed = new Set<keyof BookingInput>()
     for (const key of BOOKING_FIELDS) {
-      if (next[key] !== form[key]) {
+      if (next[key] !== current[key]) {
         changed.add(key)
       }
     }
+    latestFormRef.current = next
     setForm(next)
     setFilled(changed)
+    setFillRound((r) => r + 1)
     setFilledCount(changed.size)
     setErrors({})
     formRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
@@ -237,6 +251,7 @@ export function BookingEditor({
             )}
 
             <form
+              id={FORM_ID}
               ref={formRef}
               noValidate
               onSubmit={(e) => {
@@ -248,8 +263,9 @@ export function BookingEditor({
               <BookingForm
                 value={form}
                 errors={errors}
-                onChange={setForm}
+                onChange={handleFormChange}
                 filled={filled}
+                fillRound={fillRound}
               />
 
               {actionError && (
@@ -257,27 +273,6 @@ export function BookingEditor({
                   {actionError === 'save' ? t.saveError : t.deleteError}
                 </p>
               )}
-
-              <div className="action-bar">
-                <button
-                  type="submit"
-                  className="btn-primary"
-                  disabled={busy}
-                >
-                  {t.save}
-                </button>
-
-                {!isEdit && (
-                  <button
-                    type="button"
-                    className="btn-secondary"
-                    disabled={busy}
-                    onClick={() => void handleSave(true)}
-                  >
-                    {t.saveAndCalendar}
-                  </button>
-                )}
-              </div>
             </form>
 
             {isEdit && (
@@ -295,6 +290,30 @@ export function BookingEditor({
           </>
         )}
       </main>
+
+      {status === 'ready' && (
+        <div className="action-bar">
+          <button
+            type="submit"
+            form={FORM_ID}
+            className="btn-primary"
+            disabled={busy}
+          >
+            {t.save}
+          </button>
+
+          {!isEdit && (
+            <button
+              type="button"
+              className="btn-secondary"
+              disabled={busy}
+              onClick={() => void handleSave(true)}
+            >
+              {t.saveAndCalendar}
+            </button>
+          )}
+        </div>
+      )}
     </div>
   )
 }

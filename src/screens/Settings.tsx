@@ -83,8 +83,12 @@ export function Settings() {
     const outcome = await deliverFile(file)
     if (outcome !== 'cancelled') {
       const iso = now.toISOString()
-      setLastBackupAt(iso)
-      setLastBackupAtState(iso)
+      if (setLastBackupAt(iso)) {
+        setLastBackupAtState(iso)
+        setHasSaveError(false)
+      } else {
+        setHasSaveError(true)
+      }
     }
   }
 

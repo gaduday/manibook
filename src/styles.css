@@ -103,7 +103,14 @@ body {
 }
 
 .page-editor {
+  display: flex;
+  flex-direction: column;
   padding-bottom: 0;
+}
+
+.page-editor .content {
+  flex: 1 0 auto;
+  padding-bottom: 24px;
 }
 
 .top-bar {
@@ -397,7 +404,16 @@ textarea {
   color: var(--text-muted);
 }
 
-@keyframes field-highlight {
+@keyframes field-highlight-a {
+  0% {
+    background-color: var(--accent-tint);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+@keyframes field-highlight-b {
   0% {
     background-color: var(--accent-tint);
   }
@@ -410,7 +426,14 @@ textarea {
   margin: -4px;
   padding: 4px;
   border-radius: 10px;
-  animation: field-highlight 2s ease-out;
+}
+
+.field-filled-a {
+  animation: field-highlight-a 2s ease-out;
+}
+
+.field-filled-b {
+  animation: field-highlight-b 2s ease-out;
 }
 
 .field-row {
@@ -547,14 +570,13 @@ button:disabled {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  margin: 4px -16px 0;
   padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
   background: var(--bg);
   border-top: 1px solid var(--border);
 }
 
 .danger-zone {
-  padding: 8px 0 calc(24px + env(safe-area-inset-bottom));
+  padding: 8px 0 0;
 }
 
 .ai-screenshots {
@@ -619,8 +641,14 @@ button:disabled {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .field-filled {
+  .field-filled,
+  .field-filled-a,
+  .field-filled-b {
     animation: none;
+  }
+
+  .field-filled {
+    background-color: var(--accent-tint);
   }
 
   .nav-link,

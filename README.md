@@ -2,7 +2,7 @@
 
 A private nail booking web app designed to live on your iPhone Home Screen. Keep track of client appointments (name, social network, username, date, time, and notes), import booking details from chat screenshots or pasted messages with DeepSeek, export appointments to iPhone Calendar (`.ics` with a 1-hour reminder), and back up or restore your bookings as a JSON file.
 
-All booking data stays on your phone in IndexedDB — there is no backend server or cloud account.
+Bookings are stored only on your phone in IndexedDB — there is no backend server or cloud account. When you use **Fill with AI**, the screenshots and chat text you add are sent to DeepSeek to read them.
 
 ## Install on iPhone
 

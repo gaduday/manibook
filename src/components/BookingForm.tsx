@@ -8,6 +8,7 @@ export interface BookingFormProps {
   errors: BookingValidationErrors
   onChange: (next: BookingInput) => void
   filled?: ReadonlySet<keyof BookingInput>
+  fillRound?: number
 }
 
 export function BookingForm({
@@ -15,6 +16,7 @@ export function BookingForm({
   errors,
   onChange,
   filled,
+  fillRound = 0,
 }: BookingFormProps) {
   const t = useT()
   const lang = useLanguage()
@@ -23,9 +25,14 @@ export function BookingForm({
     onChange({ ...value, [key]: val })
   }
 
+  const filledClass =
+    fillRound % 2 === 0
+      ? 'field field-filled field-filled-a'
+      : 'field field-filled field-filled-b'
+
   const fieldProps = (key: keyof BookingInput) =>
     filled?.has(key)
-      ? { className: 'field field-filled', 'data-ai-filled': 'true' as const }
+      ? { className: filledClass, 'data-ai-filled': 'true' as const }
       : { className: 'field' }
 
   return (
