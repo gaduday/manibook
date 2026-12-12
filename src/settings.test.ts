@@ -1,35 +1,79 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  getLanguage,
   getLastBackupAt,
   getSettings,
+  getTheme,
   saveApiKey,
-  saveModel,
+  saveLanguage,
+  saveTheme,
   setLastBackupAt,
+  subscribeSettings,
 } from './settings'
 
+const origLanguage = Object.getOwnPropertyDescriptor(navigator, 'language')
+
+afterEach(() => {
+  if (origLanguage) {
+    Object.defineProperty(navigator, 'language', origLanguage)
+  } else {
+    delete (navigator as Partial<Navigator>).language
+  }
+})
+
 describe('settings', () => {
-  it('T23: reads defaults, saves trimmed API key, validates model ids, and tracks last backup', () => {
-    expect(getSettings()).toEqual({
-      apiKey: '',
-      model: 'claude-opus-5-5',
+  it('DS-T8: handles DeepSeek key, language/theme defaults, validation, subscriptions, and storage errors', () => {
+    Object.defineProperty(navigator, 'language', {
+      value: 'en-US',
+      configurable: true,
     })
+
+    expect(getSettings()).toEqual({ apiKey: '' })
+    expect(getTheme()).toBe('auto')
+    expect(getLanguage()).toBe('en')
     expect(getLastBackupAt()).toBeNull()
 
-    saveApiKey('  sk-ant-x  ')
-    expect(getSettings().apiKey).toBe('sk-ant-x')
+    Object.defineProperty(navigator, 'language', {
+      value: 'vi-VN',
+      configurable: true,
+    })
+    expect(getLanguage()).toBe('vi')
 
-    expect(saveModel('claude-haiku-5-5')).toBe(true)
-    expect(getSettings().model).toBe('claude-haiku-5-5')
+    Object.defineProperty(navigator, 'language', {
+      value: 'en-US',
+      configurable: true,
+    })
 
-    expect(saveModel('gpt-4' as never)).toBe(false)
-    expect(getSettings().model).toBe('claude-haiku-5-5')
+    localStorage.setItem('manibook.apiKey', 'sk-old-claude')
+    expect(getSettings()).toEqual({ apiKey: '' })
+
+    expect(saveApiKey('  sk-x  ')).toBe(true)
+    expect(localStorage.getItem('manibook.deepseekApiKey')).toBe('sk-x')
+    expect(getSettings()).toEqual({ apiKey: 'sk-x' })
 
     const iso = '2026-12-11T12:34:56.000Z'
-    setLastBackupAt(iso)
+    expect(setLastBackupAt(iso)).toBe(true)
     expect(getLastBackupAt()).toBe(iso)
-  })
 
-  it('T24: falls back safely when localStorage throws', () => {
+    const listener = vi.fn()
+    const unsubscribe = subscribeSettings(listener)
+
+    expect(saveLanguage('vi')).toBe(true)
+    expect(getLanguage()).toBe('vi')
+    expect(listener).toHaveBeenCalledTimes(1)
+
+    expect(saveTheme('dark')).toBe(true)
+    expect(getTheme()).toBe('dark')
+    expect(listener).toHaveBeenCalledTimes(2)
+
+    expect(saveLanguage('fr')).toBe(false)
+    expect(getLanguage()).toBe('vi')
+    expect(listener).toHaveBeenCalledTimes(2)
+
+    expect(saveTheme('blue')).toBe(false)
+    expect(getTheme()).toBe('dark')
+    expect(listener).toHaveBeenCalledTimes(2)
+
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new Error('storage blocked')
     })
@@ -37,13 +81,17 @@ describe('settings', () => {
       throw new Error('storage blocked')
     })
 
-    expect(getSettings()).toEqual({
-      apiKey: '',
-      model: 'claude-opus-5-5',
-    })
-    expect(() => saveApiKey('sk-ant-x')).not.toThrow()
-    expect(() => saveModel('claude-haiku-5-5')).not.toThrow()
-    expect(() => setLastBackupAt('2026-12-11T00:00:00.000Z')).not.toThrow()
+    expect(getSettings()).toEqual({ apiKey: '' })
+    expect(getTheme()).toBe('auto')
+    expect(getLanguage()).toBe('en')
     expect(getLastBackupAt()).toBeNull()
+
+    expect(saveApiKey('sk-y')).toBe(false)
+    expect(saveLanguage('en')).toBe(false)
+    expect(saveTheme('light')).toBe(false)
+    expect(setLastBackupAt('2026-12-12T00:00:00.000Z')).toBe(false)
+    expect(listener).toHaveBeenCalledTimes(2)
+
+    unsubscribe()
   })
 })

@@ -124,4 +124,27 @@ describe('ics', () => {
       }),
     ).toBe('booking-2026-12-14.ics')
   })
+
+  it('DS-T22: localizes network label and alarm description when lang is vi and preserves English default', () => {
+    const now = new Date('2026-12-11T20:05:00Z')
+    const booking: Booking = {
+      ...baseBooking,
+      network: 'sms',
+      handle: '0901',
+    }
+
+    const viIcs = buildIcs(booking, { now, lang: 'vi' })
+    const viLines = viIcs.slice(0, -2).split('\r\n')
+    expect(
+      viLines.some((line) => line.startsWith('DESCRIPTION:Tin nhắn SMS: 0901')),
+    ).toBe(true)
+    expect(viLines).toContain('DESCRIPTION:Nhắc lịch')
+
+    const enIcs = buildIcs(booking, { now })
+    const enLines = enIcs.slice(0, -2).split('\r\n')
+    expect(
+      enLines.some((line) => line.startsWith('DESCRIPTION:Text message: 0901')),
+    ).toBe(true)
+    expect(enLines).toContain('DESCRIPTION:Reminder')
+  })
 })

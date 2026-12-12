@@ -52,4 +52,17 @@ describe('datetime', () => {
     expect(pm).not.toMatch(/[\u00a0\u202f]/)
     expect(am).not.toMatch(/[\u00a0\u202f]/)
   })
+
+  it('DS-T10: formats relative day labels and 24-hour times in Vietnamese', () => {
+    const today = new Date(2026, 11, 11, 14, 0)
+
+    expect(formatDayLabel('2026-12-11', today, 'vi')).toBe('Hôm nay')
+    expect(formatDayLabel('2026-12-12', today, 'vi')).toBe('Ngày mai')
+    expect(formatDayLabel('2026-12-10', today, 'vi')).toBe('Hôm qua')
+    expect(formatDayLabel('2026-12-15', today, 'vi')).toBe('Thứ 3, 15 thg 12')
+    expect(formatDayLabel('2027-01-04', today, 'vi')).toBe(
+      'Thứ 2, 4 thg 1, 2027',
+    )
+    expect(formatTime('14:30', 'vi')).toBe('14:30')
+  })
 })

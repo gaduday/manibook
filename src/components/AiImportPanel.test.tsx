@@ -1,10 +1,20 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { createEvent, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ExtractError } from '../ai/extract'
 import type { BookingInput } from '../lib/types'
 import { saveApiKey } from '../settings'
 import { AiImportPanel } from './AiImportPanel'
+
+const origClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+
+afterEach(() => {
+  if (origClipboard) {
+    Object.defineProperty(navigator, 'clipboard', origClipboard)
+  } else {
+    delete (navigator as Partial<Navigator>).clipboard
+  }
+})
 
 describe('AiImportPanel', () => {
   it('T34: enables Fill form on input, prepares images, calls extract, shows loading state, and caps at 5 screenshots', async () => {
@@ -62,7 +72,6 @@ describe('AiImportPanel', () => {
       images: [{ mediaType: 'image/jpeg', data: 'AAA' }],
       text: 'Tomorrow at 2:30pm',
       apiKey: 'k',
-      model: 'claude-opus-5-5',
     })
 
     resolveExtract(draft)
@@ -138,5 +147,149 @@ describe('AiImportPanel', () => {
     )
     expect(onDraft2).not.toHaveBeenCalled()
     expect(screen.getByRole('button', { name: 'Fill form' })).toBeEnabled()
+  })
+
+  it('DS-T16: calls extract with exactly { images, text, apiKey } using the saved DeepSeek key', async () => {
+    const user = userEvent.setup()
+    saveApiKey('sk-ds-saved')
+
+    const extract = vi.fn().mockResolvedValue({
+      name: 'Lan',
+      network: 'instagram' as const,
+      handle: '@lan',
+      date: '2026-12-14',
+      time: '14:30',
+      note: 'Gel',
+    })
+    const prepare = vi.fn().mockResolvedValue({
+      mediaType: 'image/jpeg' as const,
+      data: 'IMG',
+    })
+
+    const { container } = render(
+      <AiImportPanel onDraft={vi.fn()} extract={extract} prepare={prepare} />,
+    )
+
+    const fileInput =
+      container.querySelector<HTMLInputElement>('input[type="file"]')
+    const imageFile = new File(['img-bytes'], 'chat.png', { type: 'image/png' })
+    await user.upload(fileInput!, imageFile)
+    await user.type(screen.getByLabelText('Paste chat text'), 'hello')
+    await user.click(screen.getByRole('button', { name: 'Fill form' }))
+
+    await waitFor(() => {
+      expect(extract).toHaveBeenCalledTimes(1)
+    })
+
+    const arg = extract.mock.calls[0][0]
+    expect(arg).toEqual({
+      images: [{ mediaType: 'image/jpeg', data: 'IMG' }],
+      text: 'hello',
+      apiKey: 'sk-ds-saved',
+    })
+    expect(Object.keys(arg).sort()).toEqual(['apiKey', 'images', 'text'])
+  })
+
+  it('DS-T17: adds pasted image files from chat textarea and leaves text-only paste alone', () => {
+    render(
+      <AiImportPanel onDraft={vi.fn()} extract={vi.fn()} prepare={vi.fn()} />,
+    )
+
+    const textarea = screen.getByLabelText('Paste chat text')
+
+    const textOnlyEvent = createEvent.paste(textarea)
+    Object.defineProperty(textOnlyEvent, 'clipboardData', {
+      value: { files: [], getData: () => 'hello' },
+    })
+    fireEvent(textarea, textOnlyEvent)
+    expect(textOnlyEvent.defaultPrevented).toBe(false)
+    expect(screen.queryByAltText('Screenshot 1')).not.toBeInTheDocument()
+
+    const pngFile = new File(['png-bytes'], 'shot.png', { type: 'image/png' })
+    const imageEvent = createEvent.paste(textarea)
+    Object.defineProperty(imageEvent, 'clipboardData', {
+      value: { files: [pngFile] },
+    })
+    fireEvent(textarea, imageEvent)
+
+    expect(imageEvent.defaultPrevented).toBe(true)
+    expect(screen.getByAltText('Screenshot 1')).toBeInTheDocument()
+    expect(textarea).toHaveValue('')
+  })
+
+  it('DS-T18: supports Paste screenshot button via navigator.clipboard.read and handles missing/empty/rejected clipboard', async () => {
+    const user = userEvent.setup()
+
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        read: vi.fn().mockResolvedValue([
+          {
+            types: ['image/png'],
+            getType: vi
+              .fn()
+              .mockResolvedValue(new Blob(['png'], { type: 'image/png' })),
+          },
+        ]),
+      },
+      configurable: true,
+    })
+
+    const { unmount } = render(
+      <AiImportPanel onDraft={vi.fn()} extract={vi.fn()} prepare={vi.fn()} />,
+    )
+    await user.click(screen.getByRole('button', { name: 'Paste screenshot' }))
+    expect(await screen.findByAltText('Screenshot 1')).toBeInTheDocument()
+    unmount()
+
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        read: vi.fn().mockResolvedValue([
+          {
+            types: ['text/plain'],
+            getType: vi
+              .fn()
+              .mockResolvedValue(new Blob(['hi'], { type: 'text/plain' })),
+          },
+        ]),
+      },
+      configurable: true,
+    })
+
+    const { unmount: unmount2 } = render(
+      <AiImportPanel onDraft={vi.fn()} extract={vi.fn()} prepare={vi.fn()} />,
+    )
+    await user.click(screen.getByRole('button', { name: 'Paste screenshot' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'No screenshot to paste. Copy a screenshot first.',
+    )
+    unmount2()
+
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        read: vi.fn().mockRejectedValue(new Error('Permission denied')),
+      },
+      configurable: true,
+    })
+
+    const { unmount: unmount3 } = render(
+      <AiImportPanel onDraft={vi.fn()} extract={vi.fn()} prepare={vi.fn()} />,
+    )
+    await user.click(screen.getByRole('button', { name: 'Paste screenshot' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'No screenshot to paste. Copy a screenshot first.',
+    )
+    unmount3()
+
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {},
+      configurable: true,
+    })
+
+    render(
+      <AiImportPanel onDraft={vi.fn()} extract={vi.fn()} prepare={vi.fn()} />,
+    )
+    expect(
+      screen.queryByRole('button', { name: 'Paste screenshot' }),
+    ).not.toBeInTheDocument()
   })
 })

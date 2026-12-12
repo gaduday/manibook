@@ -222,4 +222,138 @@ describe('BookingEditor', () => {
     expect(screen.queryByRole('alert')).toBeNull()
     expect(await listBookings()).toHaveLength(1)
   })
+
+  it('DS-T19: marks AI-filled fields with data-ai-filled and reports filled count or empty draft status', async () => {
+    const user = userEvent.setup()
+    saveApiKey('sk-1')
+    window.location.hash = '#/new'
+
+    const extract = vi
+      .fn()
+      .mockResolvedValueOnce({
+        name: 'Lan',
+        network: 'instagram',
+        handle: '@lan',
+        date: '',
+        time: '',
+        note: '',
+      })
+      .mockResolvedValueOnce({
+        name: '',
+        network: 'other',
+        handle: '',
+        date: '',
+        time: '',
+        note: '',
+      })
+
+    render(<BookingEditor extract={extract} />)
+
+    await user.type(screen.getByLabelText('Paste chat text'), 'Lan on IG @lan')
+    await user.click(screen.getByRole('button', { name: 'Fill form' }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Filled 3 fields. Check them, then tap Save.',
+    )
+
+    expect(screen.getByLabelText('Name').closest('.field')).toHaveAttribute(
+      'data-ai-filled',
+      'true',
+    )
+    expect(screen.getByLabelText('Network').closest('.field')).toHaveAttribute(
+      'data-ai-filled',
+      'true',
+    )
+    expect(
+      screen.getByLabelText('Username or link').closest('.field'),
+    ).toHaveAttribute('data-ai-filled', 'true')
+    expect(screen.getByLabelText('Date').closest('.field')).not.toHaveAttribute(
+      'data-ai-filled',
+    )
+    expect(screen.getByLabelText('Time').closest('.field')).not.toHaveAttribute(
+      'data-ai-filled',
+    )
+    expect(screen.getByLabelText('Note').closest('.field')).not.toHaveAttribute(
+      'data-ai-filled',
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Fill form' }))
+
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'The AI found nothing to fill. Fill the form by hand.',
+      )
+    })
+
+    for (const label of [
+      'Name',
+      'Network',
+      'Username or link',
+      'Date',
+      'Time',
+      'Note',
+    ]) {
+      expect(screen.getByLabelText(label).closest('.field')).not.toHaveAttribute(
+        'data-ai-filled',
+      )
+    }
+  })
+
+  it('DS-T20: shows Message or Call quick action link on edit screen when contactLink matches, and hides it when empty', async () => {
+    const igBooking = await createBooking({
+      name: 'Lan',
+      network: 'instagram',
+      handle: '@lan.nails',
+      date: '2026-12-14',
+      time: '14:30',
+      note: '',
+    })
+
+    const { unmount } = render(<BookingEditor id={igBooking.id} />)
+    await screen.findByDisplayValue('Lan')
+
+    const messageLink = screen.getByRole('link', { name: 'Message' })
+    expect(messageLink).toHaveAttribute(
+      'href',
+      'https://instagram.com/lan.nails',
+    )
+    expect(messageLink).toHaveAttribute('target', '_blank')
+    expect(messageLink.getAttribute('rel')).toContain('noopener')
+    unmount()
+
+    const phoneBooking = await createBooking({
+      name: 'Mai',
+      network: 'phone',
+      handle: '0901 234 567',
+      date: '2026-12-15',
+      time: '10:00',
+      note: '',
+    })
+
+    const { unmount: unmount2 } = render(<BookingEditor id={phoneBooking.id} />)
+    await screen.findByDisplayValue('Mai')
+
+    const callLink = screen.getByRole('link', { name: 'Call' })
+    expect(callLink).toHaveAttribute('href', 'tel:0901234567')
+    expect(callLink).toHaveAttribute('target', '_blank')
+    expect(callLink.getAttribute('rel')).toContain('noopener')
+    unmount2()
+
+    const emptyBooking = await createBooking({
+      name: 'Hoa',
+      network: 'instagram',
+      handle: '',
+      date: '2026-12-16',
+      time: '11:00',
+      note: '',
+    })
+
+    render(<BookingEditor id={emptyBooking.id} />)
+    await screen.findByDisplayValue('Hoa')
+
+    expect(
+      screen.queryByRole('link', { name: 'Message' }),
+    ).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Call' })).not.toBeInTheDocument()
+  })
 })

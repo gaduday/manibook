@@ -107,4 +107,78 @@ describe('BookingList', () => {
     expect(screen.getByText('Yesterday')).toBeInTheDocument()
     expect(screen.getByText('Lan')).toBeInTheDocument()
   })
+
+  it('DS-T15: renders Vietnamese labels, day heading, 24-hour time, and network label when language is vi', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 11, 10, 0))
+    localStorage.setItem('manibook.language', 'vi')
+
+    await createBooking({
+      name: 'Lan',
+      network: 'sms',
+      handle: '0901234567',
+      date: '2026-12-11',
+      time: '14:30',
+      note: 'Gel',
+    })
+
+    render(<BookingList />)
+
+    expect(await screen.findByText('Hôm nay')).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Sắp tới' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Đã qua' })).toBeInTheDocument()
+    expect(screen.getByText('14:30')).toBeInTheDocument()
+    expect(screen.getByText(/^Tin nhắn SMS/)).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: 'Lịch hẹn mới' }),
+    ).toBeInTheDocument()
+  })
+
+  it('DS-T21: distinguishes first-run empty state, empty search results, and empty Past tab', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 11, 10, 0))
+
+    const user = userEvent.setup()
+
+    const { unmount } = render(<BookingList />)
+
+    expect(await screen.findByText('No bookings yet')).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'Tap New booking, then add a chat screenshot. The AI fills in the details for you.',
+      ),
+    ).toBeInTheDocument()
+
+    await user.click(screen.getByRole('tab', { name: 'Past' }))
+    expect(screen.getByText('No bookings yet')).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'Tap New booking, then add a chat screenshot. The AI fills in the details for you.',
+      ),
+    ).toBeInTheDocument()
+
+    unmount()
+
+    await createBooking({
+      name: 'Lan',
+      network: 'instagram',
+      handle: '@lan',
+      date: '2026-12-14',
+      time: '14:30',
+      note: '',
+    })
+
+    render(<BookingList />)
+    expect(await screen.findByText('Lan')).toBeInTheDocument()
+
+    const searchInput = screen.getByLabelText('Search')
+    await user.type(searchInput, 'zzz')
+    expect(
+      screen.getByText('No bookings match your search'),
+    ).toBeInTheDocument()
+
+    await user.clear(searchInput)
+    await user.click(screen.getByRole('tab', { name: 'Past' }))
+    expect(screen.getByText('No past bookings')).toBeInTheDocument()
+  })
 })

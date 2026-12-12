@@ -4,7 +4,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { exportBackup } from '../db/backup'
 import { createBooking, listBookings } from '../db/bookings'
 import { db } from '../db/db'
-import { getLastBackupAt, getSettings } from '../settings'
+import {
+  getLanguage,
+  getLastBackupAt,
+  getSettings,
+  getTheme,
+} from '../settings'
 import { Settings } from './Settings'
 
 const origCanShare = Object.getOwnPropertyDescriptor(navigator, 'canShare')
@@ -24,7 +29,7 @@ afterEach(() => {
 })
 
 describe('Settings', () => {
-  it('T41: saves API key and model, restores valid backup with confirmation, and rejects bad files', async () => {
+  it('T41: saves API key, restores valid backup with confirmation, and rejects bad files', async () => {
     const user = userEvent.setup()
 
     await createBooking({
@@ -50,13 +55,10 @@ describe('Settings', () => {
 
     expect(screen.getByText('No backup yet')).toBeInTheDocument()
 
-    await user.type(screen.getByLabelText('Claude API key'), 'sk-ant-test-key')
+    await user.type(screen.getByLabelText('DeepSeek API key'), 'sk-ds-test-key')
     await user.click(screen.getByRole('button', { name: 'Save key' }))
-    expect(getSettings().apiKey).toBe('sk-ant-test-key')
-    expect(screen.getByText('Saved')).toBeInTheDocument()
-
-    await user.click(screen.getByRole('radio', { name: /Claude Haiku 5\.5/ }))
-    expect(getSettings().model).toBe('claude-haiku-5-5')
+    expect(getSettings().apiKey).toBe('sk-ds-test-key')
+    expect(screen.getByText('Key saved ✓')).toBeInTheDocument()
 
     const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
     const restoreInput = screen.getByLabelText('Restore from backup')
@@ -84,7 +86,7 @@ describe('Settings', () => {
     ).toBeInTheDocument()
   })
 
-  it('CR1-F6: shows alert without Saved or model change when localStorage write fails', async () => {
+  it('CR1-F6: shows alert without Key saved status when localStorage write fails', async () => {
     const user = userEvent.setup()
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new Error('QuotaExceededError')
@@ -92,21 +94,13 @@ describe('Settings', () => {
 
     render(<Settings />)
 
-    await user.type(screen.getByLabelText('Claude API key'), 'sk-ant-fail')
+    await user.type(screen.getByLabelText('DeepSeek API key'), 'sk-ds-fail')
     await user.click(screen.getByRole('button', { name: 'Save key' }))
 
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Could not save. Check that this phone has free storage.',
     )
-    expect(screen.queryByText('Saved')).not.toBeInTheDocument()
-
-    await user.click(screen.getByRole('radio', { name: /Claude Haiku 5\.5/ }))
-    expect(
-      screen.getByRole('radio', { name: /Claude Opus 5\.5/ }),
-    ).toBeChecked()
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      'Could not save. Check that this phone has free storage.',
-    )
+    expect(screen.queryByText('Key saved ✓')).not.toBeInTheDocument()
   })
 
   it('CR1-O4: does not record last backup on cancelled share, records it on download', async () => {
@@ -153,5 +147,92 @@ describe('Settings', () => {
     await user.click(screen.getByRole('button', { name: 'Download backup' }))
     expect(await screen.findByText(/^Last backup:/)).toBeInTheDocument()
     expect(getLastBackupAt()).not.toBeNull()
+  })
+
+  it('DS-T12: persists DeepSeek API key status across mounts, omits Claude radios, and links to DeepSeek keys', async () => {
+    const user = userEvent.setup()
+
+    const { unmount } = render(<Settings />)
+
+    const keyInput = screen.getByLabelText('DeepSeek API key')
+    await user.type(keyInput, 'sk-ds-1')
+    await user.click(screen.getByRole('button', { name: 'Save key' }))
+
+    expect(getSettings().apiKey).toBe('sk-ds-1')
+    expect(screen.getByText('Key saved ✓')).toBeInTheDocument()
+
+    await user.type(keyInput, '2')
+    expect(screen.queryByText('Key saved ✓')).not.toBeInTheDocument()
+
+    unmount()
+    render(<Settings />)
+
+    expect(screen.getByText('Key saved ✓')).toBeInTheDocument()
+
+    const radios = screen.queryAllByRole('radio')
+    for (const radio of radios) {
+      expect(radio.textContent ?? '').not.toMatch(/claude|opus|haiku/i)
+    }
+
+    const keyLink = screen.getByRole('link', {
+      name: 'Get a key at platform.deepseek.com',
+    })
+    expect(keyLink).toHaveAttribute(
+      'href',
+      'https://platform.deepseek.com/api_keys',
+    )
+  })
+
+  it('DS-T13: switches UI language immediately and handles language storage failure', async () => {
+    const user = userEvent.setup()
+
+    render(<Settings />)
+
+    await user.click(screen.getByRole('radio', { name: 'Tiếng Việt' }))
+    expect(getLanguage()).toBe('vi')
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Cài đặt' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('radio', { name: 'Tiếng Việt' }),
+    ).toHaveAttribute('aria-checked', 'true')
+
+    await user.click(screen.getByRole('radio', { name: 'English' }))
+    expect(getLanguage()).toBe('en')
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Settings' }),
+    ).toBeInTheDocument()
+
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('QuotaExceededError')
+    })
+
+    await user.click(screen.getByRole('radio', { name: 'Tiếng Việt' }))
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Could not save. Check that this phone has free storage.',
+    )
+    expect(
+      screen.getByRole('radio', { name: 'English' }),
+    ).toHaveAttribute('aria-checked', 'true')
+  })
+
+  it('DS-T14: updates Appearance theme setting and checked radio state', async () => {
+    const user = userEvent.setup()
+
+    render(<Settings />)
+
+    await user.click(screen.getByRole('radio', { name: 'Dark' }))
+    expect(getTheme()).toBe('dark')
+    expect(screen.getByRole('radio', { name: 'Dark' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    )
+
+    await user.click(screen.getByRole('radio', { name: 'Auto' }))
+    expect(getTheme()).toBe('auto')
+    expect(screen.getByRole('radio', { name: 'Auto' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    )
   })
 })
