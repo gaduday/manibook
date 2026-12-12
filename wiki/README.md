@@ -1,15 +1,16 @@
 # Manibook wiki
 
-Manibook is a private nail-booking PWA for one user on an iPhone Home Screen. It stores bookings (client name, social network, handle, date, time, note) in IndexedDB on the phone. It fills the booking form from chat screenshots or pasted chat text with the Claude API, called straight from the browser with the user's own key. There is no backend.
+Manibook is a private nail-booking PWA for one user on an iPhone Home Screen. It stores bookings (client name, social network, handle, date, time, note) in IndexedDB on the phone. It fills the booking form from chat screenshots or pasted chat text with the DeepSeek API, called straight from the browser with the user's own key. There is no backend. UI in English or Vietnamese, light/dark/auto.
 
-- Live site: `https://bobeo.me/manibook/`, behind Cloudflare Access. GitHub Pages repo `doaptech/manibook`, deployed by `.github/workflows/deploy.yml` on push to `main`. `doaptech.github.io/manibook/` redirects there (see [[gotchas]]).
-- UI language: English. User-facing install and setup steps are in `README.md`.
+- Live site: `https://gaduday.github.io/manibook/` (GitHub repo `gaduday/manibook`, Pages deployed by `.github/workflows/deploy.yml` on push to `main`). A custom domain may come later.
+- Top priority from the user: easy one-handed use on an iPhone with a clean UI (see [[conventions]] → Phone UI).
+- User-facing install and setup steps are in `README.md`.
 
 ## Stack
 
 - Vite 8 + React 19 + TypeScript 7 (`package.json`, `vite.config.ts`)
 - Dexie 4 over IndexedDB (`src/db/db.ts`)
-- `@anthropic-ai/sdk` 1.20, browser mode (`src/ai/extract.ts`)
+- DeepSeek chat completions via plain `fetch` (`src/ai/extract.ts`). No AI SDK dependency.
 - `vite-plugin-pwa` 2 (manifest + service worker, `vite.config.ts`). `@vite-pwa/assets-generator` makes icons from `public/icon.svg` (`pwa-assets.config.ts`).
 - Tests: Vitest 5 + jsdom 31 + fake-indexeddb + Testing Library. Lint: oxlint (`.oxlintrc.json`).
 
@@ -28,11 +29,12 @@ Run `npm test` and `npm run check` before every commit. CI runs `npm ci`, `npm t
 ## Pages
 
 - [[architecture]]: layers, data flow, external services, deploy
-- [[modules/ai-import]]: screenshot/text → Claude → form draft
+- [[modules/ai-import]]: screenshot/text → DeepSeek → form draft
 - [[modules/storage]]: Dexie DB, booking CRUD, backup/restore, settings in localStorage
-- [[modules/ui]]: hash router, screens, list grouping and search
-- [[modules/calendar-and-files]]: `.ics` export, share sheet and downloads
-- [[conventions]]: code patterns and review standards
-- [[testing]]: test layout, setup, IDs, how to run one test
+- [[modules/ui]]: hash router, screens, list grouping and search, editor behaviour
+- [[modules/i18n-and-theme]]: English/Vietnamese texts, Auto/Light/Dark
+- [[modules/calendar-and-files]]: `.ics` export, share sheet and downloads, Message/Call links
+- [[conventions]]: code patterns, phone UI rules, review standards
+- [[testing]]: test layout, setup, IDs, how to run one test, live API check, phone screenshots
 - [[gotchas]]: traps found while building
 - [[log]]: one entry per task

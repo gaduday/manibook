@@ -14,7 +14,8 @@ Bookings in IndexedDB through Dexie. Settings in `localStorage`. Backup and rest
   - `exportBackup`: `{ app: 'manibook', version: 1, exportedAt, bookings }`, pretty JSON. Bookings only, never settings or the API key.
   - `parseBackup`: throws `BackupError('not-json')` or `BackupError('not-backup')`. Cleans each record with `sanitizeBooking`; bad records count as `skipped`.
   - `importBackup`: upsert by id in one transaction, returns `{ added, updated, skipped }`.
-- `src/settings.ts`: keys `manibook.apiKey`, `manibook.model`, `manibook.lastBackupAt`. Reads fall back to defaults; writes return `false` when storage throws.
+- `src/settings.ts`: keys `manibook.deepseekApiKey`, `manibook.language` (`en`/`vi`; default `vi` when `navigator.language` starts with `vi`, else `en`), `manibook.theme` (`auto`/`light`/`dark`, default `auto`), `manibook.lastBackupAt`. Reads fall back to defaults; writes return `false` on an invalid value or when storage throws. `subscribeSettings(listener)` fires after each successful language/theme save.
+  - The old Claude keys `manibook.apiKey` and `manibook.model` are ignored.
 
 ## Booking record (`src/lib/types.ts:Booking`)
 

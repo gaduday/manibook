@@ -1,11 +1,11 @@
-# Calendar and files
+# Calendar, files and contact links
 
-`.ics` export for iPhone Calendar reminders, and how files leave the app.
+`.ics` export for iPhone Calendar reminders, how files leave the app, and links that open the client's chat.
 
 ## Key files
 
 - `src/lib/ics.ts`:
-  - `buildIcs(booking, { now, durationMin = 60, alarmMinBefore = 60 })`: one `VEVENT` with a `VALARM` (`TRIGGER:-PT60M`).
+  - `buildIcs(booking, { now, durationMin = 60, alarmMinBefore = 60, lang = 'en' })`: one `VEVENT` with a `VALARM` (`TRIGGER:-PT60M`, alarm text `Reminder` / `Nhắc lịch`).
   - `UID` is `<booking id>@manibook`.
   - `SUMMARY` is `💅 <name>`. `DESCRIPTION` is `<Network>: <handle>` then the note.
   - `DTSTART`/`DTEND` are floating local times (`YYYYMMDDTHHmmss`, no `Z`, no `TZID`). `formatFloatingDateTime` uses `Date.UTC` only for minute arithmetic.
@@ -21,3 +21,13 @@
 
 - Not yet checked on a real iPhone: the `.ics` download from the standalone Home Screen app, and the backup share sheet. If the download does nothing in standalone mode, try `deliverFile` (share sheet) for `.ics` too.
 - jsdom has no `URL.createObjectURL`. `src/test/setup.ts` stubs it when missing.
+
+## Contact links (`src/lib/contact.ts`)
+
+- `contactLink(network, handle)` → `{ href, kind: 'message' | 'call' }` or `null`. Rules in order:
+  - `http(s)://` URL that parses → as-is. Bare web address (`facebook.com/x`) → `https://` + it.
+  - Phone (8–15 digits, only digits/space/`+-.()`): `phone` → `tel:` (call), `sms` → `sms:`, `zalo` → `https://zalo.me/<digits>`, `whatsapp` → `https://wa.me/<digits>`, other networks → `tel:` (call).
+  - Username (`@` optional, `[A-Za-z0-9._-]{1,64}`): Instagram `instagram.com/u`, Threads `threads.net/@u`, TikTok `tiktok.com/@u`, Facebook `m.me/u`; other networks → `null`.
+- Never builds any other scheme from user text (`javascript:`, `data:` → `null`). Handles come from the AI, backups and typing, so this is the safety boundary.
+- WhatsApp needs an international number; a local `090…` number gives a `wa.me` link that may not open the right chat.
+
