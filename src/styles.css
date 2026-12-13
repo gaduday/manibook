@@ -4,7 +4,7 @@
   --surface-subtle: #EFE2E0;
   --surface-pressed: #E5D4D1;
   --text: #1A1414;
-  --text-muted: #7D6B69;
+  --text-muted: #6F5E5C;
   --border: #E4D2CF;
   --accent: #1A1414;
   --accent-pressed: #3A2E2D;
@@ -332,9 +332,11 @@ textarea {
 .booking-note {
   font-size: 14px;
   color: var(--text-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  white-space: normal;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .empty-state {

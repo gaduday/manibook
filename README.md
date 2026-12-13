@@ -11,7 +11,11 @@ Bookings are stored only on your phone in IndexedDB — there is no backend serv
 3. Tap **Add to Home Screen**, then **Add**.
 4. Open **Béa** from your Home Screen.
 
-> Note: iOS caches the Home Screen icon when you add it. If you previously installed an older version, remove it from your Home Screen and add it again to get the new Béa icon (your bookings stay saved in Safari's storage; download a backup first to be safe).
+> **Updating an existing Home Screen icon:** iOS caches the Home Screen icon when you add it, and each installed Home Screen web app has its own separate storage — **removing the old icon deletes the bookings stored in it**. To keep your bookings:
+> 1. Open the old installed app, go to **Settings → Download backup**, and save the backup file to **Files** or **iCloud Drive**.
+> 2. Remove the old icon from your Home Screen.
+> 3. Add **Béa** to your Home Screen again from Safari.
+> 4. Open the new **Béa** app and restore your bookings with **Settings → Restore from backup**.
 
 ## Set up your DeepSeek API key
 

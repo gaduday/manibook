@@ -252,4 +252,30 @@ describe('BookingList', () => {
     expect(screen.getByText('chỉ sơn gel')).toBeInTheDocument()
     expect(screen.getByText('Zalo · 0912 345 678')).toBeInTheDocument()
   })
+
+  it('BE-T23: renders full services summary and note text in the booking row details element for multi-service bookings in en', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 11, 10, 0))
+    saveLanguage('en')
+
+    await createBooking({
+      name: 'Lan',
+      phone: '',
+      network: 'instagram',
+      handle: '@lan',
+      date: '2026-12-11',
+      time: '11:00',
+      services: ['natural', 'extensions', 'pedicure'],
+      otherService: '',
+      note: 'gel đỏ',
+    })
+
+    render(<BookingList />)
+
+    const details = await screen.findByText(
+      'Natural nails + Nail extensions + Pedicure · gel đỏ',
+    )
+    expect(details).toBeInTheDocument()
+    expect(details).toHaveClass('booking-note')
+  })
 })
