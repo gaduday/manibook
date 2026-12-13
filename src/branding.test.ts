@@ -33,8 +33,8 @@ describe('branding', () => {
     expect(hasIconSvgLink).toBe(false)
 
     const viteConfig = fs.readFileSync(path.join(ROOT, 'vite.config.ts'), 'utf8')
-    expect(viteConfig).toMatch(/^\s*name:\s*'Béa'/m)
-    expect(viteConfig).toMatch(/^\s*short_name:\s*'Béa'/m)
+    expect(viteConfig).toMatch(/(?<![\w$])name:\s*'Béa'/)
+    expect(viteConfig).toMatch(/(?<![\w$])short_name:\s*'Béa'/)
 
     expect(readPngDimensions('public/apple-touch-icon-180x180.png')).toEqual({
       width: 180,

@@ -344,7 +344,7 @@ describe('ai extract', () => {
       'lashExtensions',
       'other',
     ]) {
-      expect(servicesInstruction![1]).toContain(id)
+      expect(servicesInstruction![1]).toMatch(new RegExp(`\\b${id}\\b`))
     }
 
     const match = EXTRACT_SYSTEM_PROMPT.match(/Example JSON:\s*(\{[\s\S]*?\})/)

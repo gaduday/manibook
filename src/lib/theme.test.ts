@@ -58,11 +58,13 @@ describe('theme', () => {
     const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')
     const doc = new DOMParser().parseFromString(indexHtml, 'text/html')
     const metas = Array.from(doc.querySelectorAll('meta[name="theme-color"]'))
-    const htmlLightMeta = metas.find((m) =>
-      m.getAttribute('media')?.includes('prefers-color-scheme: light'),
+    const mediaOf = (m: Element) =>
+      (m.getAttribute('media') ?? '').replace(/\s+/g, '')
+    const htmlLightMeta = metas.find(
+      (m) => mediaOf(m) === '(prefers-color-scheme:light)',
     )
-    const htmlDarkMeta = metas.find((m) =>
-      m.getAttribute('media')?.includes('prefers-color-scheme: dark'),
+    const htmlDarkMeta = metas.find(
+      (m) => mediaOf(m) === '(prefers-color-scheme:dark)',
     )
     expect(htmlLightMeta?.getAttribute('content')?.toLowerCase()).toBe('#f7edec')
     expect(htmlDarkMeta?.getAttribute('content')?.toLowerCase()).toBe('#120e0e')
