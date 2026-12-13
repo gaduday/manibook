@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { saveApiKey } from '../settings'
-import { BackupError, exportBackup, importBackup } from './backup'
+import { BackupError, exportBackup, importBackup, parseBackup } from './backup'
 import { createBooking, getBooking, listBookings } from './bookings'
 import { db } from './db'
 
@@ -10,10 +10,13 @@ describe('backup', () => {
     await createBooking(
       {
         name: 'Lan',
+        phone: '',
         network: 'instagram',
         handle: '@lan',
         date: '2026-12-14',
         time: '14:30',
+        services: [],
+        otherService: '',
         note: 'Gel',
       },
       now,
@@ -21,10 +24,13 @@ describe('backup', () => {
     await createBooking(
       {
         name: 'Mai',
+        phone: '',
         network: 'zalo',
         handle: '',
         date: '2026-12-15',
         time: '10:00',
+        services: [],
+        otherService: '',
         note: '',
       },
       now,
@@ -46,18 +52,24 @@ describe('backup', () => {
   it('T19: round-trips exported bookings into an empty database', async () => {
     await createBooking({
       name: 'Lan',
+      phone: '',
       network: 'instagram',
       handle: '@lan',
       date: '2026-12-14',
       time: '14:30',
+      services: [],
+      otherService: '',
       note: 'Gel',
     })
     await createBooking({
       name: 'Mai',
+      phone: '',
       network: 'facebook',
       handle: 'mai',
       date: '2026-12-15',
       time: '09:00',
+      services: [],
+      otherService: '',
       note: 'Removal',
     })
 
@@ -73,10 +85,13 @@ describe('backup', () => {
   it('T20: upserts existing IDs (file wins) and adds new bookings', async () => {
     const existing = await createBooking({
       name: 'Old',
+      phone: '',
       network: 'instagram',
       handle: '@old',
       date: '2026-12-14',
       time: '14:30',
+      services: [],
+      otherService: '',
       note: '',
     })
 
@@ -108,10 +123,13 @@ describe('backup', () => {
   it('T21: rejects invalid JSON or non-manibook payloads without modifying existing data', async () => {
     const existing = await createBooking({
       name: 'Keep Me',
+      phone: '',
       network: 'other',
       handle: '',
       date: '2026-12-14',
       time: '14:30',
+      services: [],
+      otherService: '',
       note: '',
     })
 
@@ -203,9 +221,12 @@ describe('backup', () => {
     expect(sanitized).toEqual({
       id: 'myspace-entry',
       name: 'Mai',
+      phone: '',
       network: 'other',
       handle: '',
       start: '2026-12-15T11:00',
+      services: [],
+      otherService: '',
       note: '',
       createdAt: importNow.toISOString(),
       updatedAt: importNow.toISOString(),
@@ -217,9 +238,12 @@ describe('backup', () => {
     const existing = {
       id: 'abc',
       name: 'Original Lan',
+      phone: '',
       network: 'instagram' as const,
       handle: '@lan',
       start: '2026-12-14T14:30',
+      services: [],
+      otherService: '',
       note: 'Keep',
       createdAt: '2026-12-10T00:00:00.000Z',
       updatedAt: '2026-12-10T00:00:00.000Z',
@@ -244,5 +268,119 @@ describe('backup', () => {
     const result = await importBackup(payload)
     expect(result).toEqual({ added: 0, updated: 0, skipped: 5 })
     expect(await getBooking('abc')).toEqual(existing)
+  })
+
+  it('BE-T7: sanitizes phone, services, and otherService in parseBackup and round-trips them through export/import', async () => {
+    const now = new Date('2026-12-11T18:00:00.000Z')
+    const payload = JSON.stringify({
+      app: 'manibook',
+      version: 1,
+      exportedAt: now.toISOString(),
+      bookings: [
+        {
+          id: 'b-norm',
+          name: 'Lan',
+          phone: ' 0912 345 678 ',
+          network: 'zalo',
+          handle: '',
+          start: '2026-12-14T14:30',
+          services: ['lashLift', 'bogus', 'lashLift'],
+          otherService: 'x',
+          note: '',
+          createdAt: now.toISOString(),
+          updatedAt: now.toISOString(),
+        },
+        {
+          id: 'b-bad-services',
+          name: 'Mai',
+          phone: 42,
+          network: 'other',
+          handle: '',
+          start: '2026-12-15T10:00',
+          services: 'natural',
+          otherService: '',
+          note: '',
+          createdAt: now.toISOString(),
+          updatedAt: now.toISOString(),
+        },
+        {
+          id: 'b-v1-legacy',
+          name: 'Hoa',
+          network: 'instagram',
+          handle: '@hoa',
+          start: '2026-12-16T11:00',
+          note: 'Legacy note',
+          createdAt: now.toISOString(),
+          updatedAt: now.toISOString(),
+        },
+      ],
+    })
+
+    const parsed = parseBackup(payload, now)
+    expect(parsed.skipped).toBe(0)
+    expect(parsed.bookings).toEqual([
+      {
+        id: 'b-norm',
+        name: 'Lan',
+        phone: '0912 345 678',
+        network: 'zalo',
+        handle: '',
+        start: '2026-12-14T14:30',
+        services: ['lashLift'],
+        otherService: '',
+        note: '',
+        createdAt: now.toISOString(),
+        updatedAt: now.toISOString(),
+      },
+      {
+        id: 'b-bad-services',
+        name: 'Mai',
+        phone: '',
+        network: 'other',
+        handle: '',
+        start: '2026-12-15T10:00',
+        services: [],
+        otherService: '',
+        note: '',
+        createdAt: now.toISOString(),
+        updatedAt: now.toISOString(),
+      },
+      {
+        id: 'b-v1-legacy',
+        name: 'Hoa',
+        phone: '',
+        network: 'instagram',
+        handle: '@hoa',
+        start: '2026-12-16T11:00',
+        services: [],
+        otherService: '',
+        note: 'Legacy note',
+        createdAt: now.toISOString(),
+        updatedAt: now.toISOString(),
+      },
+    ])
+
+    await createBooking(
+      {
+        name: 'Trang',
+        phone: '0912 345 678',
+        network: 'instagram',
+        handle: '@trang',
+        date: '2026-12-17',
+        time: '15:00',
+        services: ['natural', 'other'],
+        otherService: 'Đắp gel',
+        note: 'Gel đỏ',
+      },
+      now,
+    )
+
+    const original = await listBookings()
+    const json = await exportBackup(now)
+    await db.bookings.clear()
+
+    const result = await importBackup(json, now)
+    expect(result).toEqual({ added: 1, updated: 0, skipped: 0 })
+    expect(await listBookings()).toEqual(original)
   })
 })

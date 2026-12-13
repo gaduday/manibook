@@ -3,7 +3,8 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { createBooking, getBooking, listBookings } from '../db/bookings'
 import { db } from '../db/db'
-import { saveApiKey } from '../settings'
+import type { BookingInput } from '../lib/types'
+import { saveApiKey, saveLanguage } from '../settings'
 import { BookingEditor } from './BookingEditor'
 
 describe('BookingEditor', () => {
@@ -57,10 +58,13 @@ describe('BookingEditor', () => {
 
     const extract = vi.fn().mockResolvedValue({
       name: 'Lan',
+      phone: '',
       network: 'instagram',
       handle: '@lan',
       date: '2026-12-14',
       time: '14:30',
+      services: [],
+      otherService: '',
       note: 'Gel',
     })
 
@@ -99,10 +103,13 @@ describe('BookingEditor', () => {
     const user = userEvent.setup()
     const booking = await createBooking({
       name: 'Lan',
+      phone: '',
       network: 'instagram',
       handle: '@lan',
       date: '2026-12-14',
       time: '14:30',
+      services: [],
+      otherService: '',
       note: 'Initial note',
     })
 
@@ -183,10 +190,13 @@ describe('BookingEditor', () => {
 
     const existing = await createBooking({
       name: 'Mai',
+      phone: '',
       network: 'other',
       handle: '',
       date: '2026-12-15',
       time: '10:00',
+      services: [],
+      otherService: '',
       note: '',
     })
     window.location.hash = `#/booking/${existing.id}`
@@ -232,18 +242,24 @@ describe('BookingEditor', () => {
       .fn()
       .mockResolvedValueOnce({
         name: 'Lan',
+        phone: '',
         network: 'instagram',
         handle: '@lan',
         date: '',
         time: '',
+        services: [],
+        otherService: '',
         note: '',
       })
       .mockResolvedValueOnce({
         name: '',
+        phone: '',
         network: 'other',
         handle: '',
         date: '',
         time: '',
+        services: [],
+        otherService: '',
         note: '',
       })
 
@@ -302,10 +318,13 @@ describe('BookingEditor', () => {
   it('DS-T20: shows Message or Call quick action link on edit screen when contactLink matches, and hides it when empty', async () => {
     const igBooking = await createBooking({
       name: 'Lan',
+      phone: '',
       network: 'instagram',
       handle: '@lan.nails',
       date: '2026-12-14',
       time: '14:30',
+      services: [],
+      otherService: '',
       note: '',
     })
 
@@ -323,10 +342,13 @@ describe('BookingEditor', () => {
 
     const phoneBooking = await createBooking({
       name: 'Mai',
+      phone: '',
       network: 'phone',
       handle: '0901 234 567',
       date: '2026-12-15',
       time: '10:00',
+      services: [],
+      otherService: '',
       note: '',
     })
 
@@ -341,10 +363,13 @@ describe('BookingEditor', () => {
 
     const emptyBooking = await createBooking({
       name: 'Hoa',
+      phone: '',
       network: 'instagram',
       handle: '',
       date: '2026-12-16',
       time: '11:00',
+      services: [],
+      otherService: '',
       note: '',
     })
 
@@ -362,24 +387,10 @@ describe('BookingEditor', () => {
     saveApiKey('sk-1')
     window.location.hash = '#/new'
 
-    let resolveExtract!: (value: {
-      name: string
-      network: 'other'
-      handle: string
-      date: string
-      time: string
-      note: string
-    }) => void
+    let resolveExtract!: (value: BookingInput) => void
     const extract = vi.fn(
       () =>
-        new Promise<{
-          name: string
-          network: 'other'
-          handle: string
-          date: string
-          time: string
-          note: string
-        }>((resolve) => {
+        new Promise<BookingInput>((resolve) => {
           resolveExtract = resolve
         }),
     )
@@ -397,10 +408,13 @@ describe('BookingEditor', () => {
 
     resolveExtract({
       name: 'Lan',
+      phone: '',
       network: 'other',
       handle: '',
       date: '',
       time: '',
+      services: [],
+      otherService: '',
       note: '',
     })
 
@@ -433,5 +447,292 @@ describe('BookingEditor', () => {
     await user.type(screen.getByLabelText('Name'), 'Lan')
     await user.click(screen.getByRole('button', { name: 'Save' }))
     expect(screen.getByLabelText('Date')).toHaveFocus()
+  })
+
+  it('BE-T14: lets user pick and toggle service chips, enter otherService with focus, and saves phone and services in vi', async () => {
+    const user = userEvent.setup()
+    saveLanguage('vi')
+    window.location.hash = '#/new'
+
+    const { unmount } = render(<BookingEditor />)
+
+    await user.type(screen.getByLabelText('Tên khách'), 'Lan')
+    await user.type(screen.getByLabelText('Số điện thoại'), '0912 345 678')
+    await user.type(screen.getByLabelText('Ngày'), '2026-12-14')
+    await user.type(screen.getByLabelText('Giờ'), '14:30')
+
+    const naturalBtn = screen.getByRole('button', { name: 'Tay thật' })
+    const pedicureBtn = screen.getByRole('button', { name: 'Chân' })
+    const otherBtn = screen.getByRole('button', { name: 'Khác' })
+
+    await user.click(naturalBtn)
+    await user.click(pedicureBtn)
+    expect(naturalBtn).toHaveAttribute('aria-pressed', 'true')
+    expect(pedicureBtn).toHaveAttribute('aria-pressed', 'true')
+
+    await user.click(otherBtn)
+    expect(otherBtn).toHaveAttribute('aria-pressed', 'true')
+    const otherInput = screen.getByLabelText('Dịch vụ khác')
+    expect(otherInput).toHaveFocus()
+    await user.type(otherInput, 'Đắp gel')
+
+    await user.type(screen.getByLabelText('Ghi chú'), 'Màu hồng')
+    await user.click(screen.getByRole('button', { name: 'Lưu' }))
+
+    await waitFor(() => {
+      expect(window.location.hash).toBe('#/')
+    })
+
+    const saved = await listBookings()
+    expect(saved).toHaveLength(1)
+    expect(saved[0]).toMatchObject({
+      phone: '0912 345 678',
+      services: ['natural', 'pedicure', 'other'],
+      otherService: 'Đắp gel',
+      note: 'Màu hồng',
+    })
+
+    unmount()
+
+    window.location.hash = `#/booking/${saved[0].id}`
+    render(<BookingEditor id={saved[0].id} />)
+    await screen.findByDisplayValue('Lan')
+
+    const editPedicureBtn = screen.getByRole('button', { name: 'Chân' })
+    const editOtherBtn = screen.getByRole('button', { name: 'Khác' })
+
+    await user.click(editPedicureBtn)
+    expect(editPedicureBtn).toHaveAttribute('aria-pressed', 'false')
+
+    await user.click(editOtherBtn)
+    expect(screen.queryByLabelText('Dịch vụ khác')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Lưu' }))
+    await waitFor(() => {
+      expect(window.location.hash).toBe('#/')
+    })
+
+    const updated = await getBooking(saved[0].id)
+    expect(updated?.services).toEqual(['natural'])
+    expect(updated?.otherService).toBe('')
+  })
+
+  it('BE-T15: focuses phone on invalid phone before Date and allows saving with empty phone', async () => {
+    const user = userEvent.setup()
+    window.location.hash = '#/new'
+
+    render(<BookingEditor />)
+
+    await user.type(screen.getByLabelText('Name'), 'Lan')
+    await user.type(screen.getByLabelText('Phone number'), '12ab')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(screen.getByText('Check the phone number')).toBeInTheDocument()
+    expect(screen.getByLabelText('Phone number')).toHaveFocus()
+    expect(await listBookings()).toEqual([])
+
+    await user.clear(screen.getByLabelText('Phone number'))
+    await user.type(screen.getByLabelText('Date'), '2026-12-14')
+    await user.type(screen.getByLabelText('Time'), '14:30')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => {
+      expect(window.location.hash).toBe('#/')
+    })
+    const saved = await listBookings()
+    expect(saved).toHaveLength(1)
+    expect(saved[0].phone).toBe('')
+  })
+
+  it('BE-T16: renders Message and Call quick action links from handle and phone combinations', async () => {
+    // (a) instagram @lan + phone
+    const igWithPhone = await createBooking({
+      name: 'Lan',
+      phone: '0912 345 678',
+      network: 'instagram',
+      handle: '@lan',
+      date: '2026-12-14',
+      time: '14:30',
+      services: [],
+      otherService: '',
+      note: '',
+    })
+    const { unmount: unmountA } = render(<BookingEditor id={igWithPhone.id} />)
+    await screen.findByDisplayValue('Lan')
+    expect(screen.getByRole('link', { name: 'Message' })).toHaveAttribute(
+      'href',
+      'https://instagram.com/lan',
+    )
+    expect(screen.getByRole('link', { name: 'Call' })).toHaveAttribute(
+      'href',
+      'tel:0912345678',
+    )
+    unmountA()
+
+    // (b) zalo, empty handle, phone
+    const zaloPhoneOnly = await createBooking({
+      name: 'Mai',
+      phone: '0912 345 678',
+      network: 'zalo',
+      handle: '',
+      date: '2026-12-15',
+      time: '10:00',
+      services: [],
+      otherService: '',
+      note: '',
+    })
+    const { unmount: unmountB } = render(
+      <BookingEditor id={zaloPhoneOnly.id} />,
+    )
+    await screen.findByDisplayValue('Mai')
+    expect(screen.getByRole('link', { name: 'Message' })).toHaveAttribute(
+      'href',
+      'https://zalo.me/0912345678',
+    )
+    expect(screen.getByRole('link', { name: 'Call' })).toHaveAttribute(
+      'href',
+      'tel:0912345678',
+    )
+    unmountB()
+
+    // (c) network phone, handle phone, empty phone field
+    const callHandleOnly = await createBooking({
+      name: 'Hoa',
+      phone: '',
+      network: 'phone',
+      handle: '0912 345 678',
+      date: '2026-12-16',
+      time: '11:00',
+      services: [],
+      otherService: '',
+      note: '',
+    })
+    const { unmount: unmountC } = render(
+      <BookingEditor id={callHandleOnly.id} />,
+    )
+    await screen.findByDisplayValue('Hoa')
+    expect(
+      screen.queryByRole('link', { name: 'Message' }),
+    ).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Call' })).toHaveAttribute(
+      'href',
+      'tel:0912345678',
+    )
+    unmountC()
+
+    // (d) other network, empty handle and phone
+    const noneBooking = await createBooking({
+      name: 'Trang',
+      phone: '',
+      network: 'other',
+      handle: '',
+      date: '2026-12-17',
+      time: '12:00',
+      services: [],
+      otherService: '',
+      note: '',
+    })
+    render(<BookingEditor id={noneBooking.id} />)
+    await screen.findByDisplayValue('Trang')
+    expect(
+      screen.queryByRole('link', { name: 'Message' }),
+    ).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Call' })).not.toBeInTheDocument()
+  })
+
+  it('BE-T17: fills phone, services, and otherService from AI draft without focusing otherService and marks data-ai-filled', async () => {
+    const user = userEvent.setup()
+    saveLanguage('vi')
+    saveApiKey('sk-1')
+    window.location.hash = '#/new'
+
+    const extract = vi.fn().mockResolvedValue({
+      name: '',
+      phone: '0912 345 678',
+      network: 'other',
+      handle: '',
+      date: '',
+      time: '',
+      services: ['lashLift', 'other'],
+      otherService: 'Tẩy mi',
+      note: '',
+    })
+
+    render(<BookingEditor extract={extract} />)
+
+    await user.type(
+      screen.getByLabelText('Dán đoạn chat'),
+      'Uốn mi với tẩy mi, SĐT 0912 345 678',
+    )
+    await user.click(screen.getByRole('button', { name: 'Điền thông tin' }))
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Số điện thoại')).toHaveValue('0912 345 678')
+    })
+
+    expect(screen.getByRole('button', { name: 'Uốn mi' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(screen.getByRole('button', { name: 'Khác' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+
+    const otherInput = screen.getByLabelText('Dịch vụ khác')
+    expect(otherInput).toHaveValue('Tẩy mi')
+    expect(otherInput).not.toHaveFocus()
+
+    expect(
+      screen.getByLabelText('Số điện thoại').closest('.field'),
+    ).toHaveAttribute('data-ai-filled', 'true')
+    expect(screen.getByRole('group', { name: 'Dịch vụ' })).toHaveAttribute(
+      'data-ai-filled',
+      'true',
+    )
+    expect(otherInput.closest('.field')).toHaveAttribute(
+      'data-ai-filled',
+      'true',
+    )
+  })
+
+  it('BE-T22: renders an icon-only Back button with accessible label on new and edit screens', async () => {
+    const user = userEvent.setup()
+    window.location.hash = '#/new'
+
+    const { unmount } = render(<BookingEditor />)
+    const newBackBtn = screen.getByRole('button', { name: 'Back' })
+    expect(newBackBtn.textContent?.trim()).toBe('')
+    const newSvg = newBackBtn.querySelector('svg')
+    expect(newSvg).not.toBeNull()
+    expect(newSvg).toHaveAttribute('aria-hidden', 'true')
+    await user.click(newBackBtn)
+    expect(window.location.hash).toBe('#/')
+    unmount()
+
+    saveLanguage('vi')
+    const booking = await createBooking({
+      name: 'Lan',
+      phone: '',
+      network: 'instagram',
+      handle: '@lan',
+      date: '2026-12-14',
+      time: '14:30',
+      services: [],
+      otherService: '',
+      note: '',
+    })
+    window.location.hash = `#/booking/${booking.id}`
+
+    render(<BookingEditor id={booking.id} />)
+    await screen.findByDisplayValue('Lan')
+
+    const editBackBtn = screen.getByRole('button', { name: 'Quay lại' })
+    expect(editBackBtn.textContent?.trim()).toBe('')
+    const editSvg = editBackBtn.querySelector('svg')
+    expect(editSvg).not.toBeNull()
+    expect(editSvg).toHaveAttribute('aria-hidden', 'true')
+    await user.click(editBackBtn)
+    expect(window.location.hash).toBe('#/')
   })
 })

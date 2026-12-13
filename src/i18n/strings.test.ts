@@ -58,4 +58,44 @@ describe('i18n strings', () => {
       'Tài khoản DeepSeek đã hết tiền. Hãy nạp thêm tại platform.deepseek.com.',
     )
   })
+
+  it('BE-T13: defines exact en and vi strings for Béa branding, phone, and services', () => {
+    expect(STRINGS.en.appName).toBe('Béa')
+    expect(STRINGS.vi.appName).toBe('Béa')
+
+    expect(STRINGS.en.phone).toBe('Phone number')
+    expect(STRINGS.vi.phone).toBe('Số điện thoại')
+
+    expect(STRINGS.en.errPhone).toBe('Check the phone number')
+    expect(STRINGS.vi.errPhone).toBe('Kiểm tra lại số điện thoại')
+
+    expect(STRINGS.en.services).toBe('Services')
+    expect(STRINGS.vi.services).toBe('Dịch vụ')
+
+    expect(STRINGS.en.otherService).toBe('Other service')
+    expect(STRINGS.vi.otherService).toBe('Dịch vụ khác')
+
+    expect(STRINGS.en.serviceLabels).toEqual({
+      natural: 'Natural nails',
+      extensions: 'Nail extensions',
+      pedicure: 'Pedicure',
+      lashLift: 'Lash lift',
+      lashExtensions: 'Lash extensions',
+      other: 'Other',
+    })
+    expect(STRINGS.vi.serviceLabels).toEqual({
+      natural: 'Tay thật',
+      extensions: 'Tay úp',
+      pedicure: 'Chân',
+      lashLift: 'Uốn mi',
+      lashExtensions: 'Nối mi',
+      other: 'Khác',
+    })
+
+    expect(STRINGS.en.icsPhone).toBe('Phone')
+    expect(STRINGS.vi.icsPhone).toBe('SĐT')
+
+    expect(STRINGS.en.notBackup).toBe('This file is not a Béa backup.')
+    expect(STRINGS.vi.notBackup).toBe('Tệp này không phải bản sao lưu Béa.')
+  })
 })

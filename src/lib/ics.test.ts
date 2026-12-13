@@ -5,9 +5,12 @@ import type { Booking } from './types'
 const baseBooking: Booking = {
   id: 'abc',
   name: 'Lan',
+  phone: '',
   network: 'instagram',
   handle: '@lan',
   start: '2026-12-14T14:30',
+  services: [],
+  otherService: '',
   note: 'Gel',
   createdAt: '2026-12-11T00:00:00.000Z',
   updatedAt: '2026-12-11T00:00:00.000Z',
@@ -146,5 +149,40 @@ describe('ics', () => {
       enLines.some((line) => line.startsWith('DESCRIPTION:Text message: 0901')),
     ).toBe(true)
     expect(enLines).toContain('DESCRIPTION:Reminder')
+  })
+
+  it('BE-T12: includes phone and service summary lines in DESCRIPTION in en and vi, keeping legacy output when empty', () => {
+    const now = new Date('2026-12-11T20:05:00Z')
+    const booking: Booking = {
+      ...baseBooking,
+      phone: '0912 345 678',
+      network: 'instagram',
+      handle: '@lan',
+      services: ['natural', 'other'],
+      otherService: 'Đắp gel',
+      note: 'Gel đỏ',
+    }
+
+    const enUnfolded = buildIcs(booking, { now, lang: 'en' })
+      .replace(/\r\n /g, '')
+      .slice(0, -2)
+      .split('\r\n')
+    expect(enUnfolded).toContain(
+      'DESCRIPTION:Instagram: @lan\\nPhone: 0912 345 678\\nNatural nails + Đắp gel\\nGel đỏ',
+    )
+
+    const viUnfolded = buildIcs(booking, { now, lang: 'vi' })
+      .replace(/\r\n /g, '')
+      .slice(0, -2)
+      .split('\r\n')
+    expect(viUnfolded).toContain(
+      'DESCRIPTION:Instagram: @lan\\nSĐT: 0912 345 678\\nTay thật + Đắp gel\\nGel đỏ',
+    )
+
+    const plainUnfolded = buildIcs(baseBooking, { now, lang: 'en' })
+      .replace(/\r\n /g, '')
+      .slice(0, -2)
+      .split('\r\n')
+    expect(plainUnfolded).toContain('DESCRIPTION:Instagram: @lan\\nGel')
   })
 })

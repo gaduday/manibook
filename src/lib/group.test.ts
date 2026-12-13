@@ -6,9 +6,12 @@ function makeBooking(id: string, start: string): Booking {
   return {
     id,
     name: `Client ${id}`,
+    phone: '',
     network: 'other',
     handle: '',
     start,
+    services: [],
+    otherService: '',
     note: '',
     createdAt: '2026-12-01T00:00:00.000Z',
     updatedAt: '2026-12-01T00:00:00.000Z',

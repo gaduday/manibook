@@ -11,9 +11,12 @@ describe('search', () => {
     const booking: Booking = {
       id: 'b1',
       name: 'Nguyễn Thị Đào',
+      phone: '',
       network: 'instagram',
       handle: '@daonails',
       start: '2026-12-14T14:30',
+      services: [],
+      otherService: '',
       note: 'Gel French tips',
       createdAt: '2026-12-11T00:00:00.000Z',
       updatedAt: '2026-12-11T00:00:00.000Z',
@@ -30,5 +33,38 @@ describe('search', () => {
     expect(matchesQuery(booking, '   ')).toBe(true)
     expect(matchesQuery(booking, 'acrylic')).toBe(false)
     expect(matchesQuery(booking, 'dao acrylic')).toBe(false)
+  })
+
+  it('BE-T11: matches phone numbers (with or without spaces), service labels in both languages, and otherService', () => {
+    const booking: Booking = {
+      id: 'b2',
+      name: 'Lan',
+      phone: '0912 345 678',
+      network: 'zalo',
+      handle: '',
+      start: '2026-12-14T14:30',
+      services: ['pedicure', 'lashExtensions'],
+      otherService: '',
+      note: '',
+      createdAt: '2026-12-11T00:00:00.000Z',
+      updatedAt: '2026-12-11T00:00:00.000Z',
+    }
+
+    expect(matchesQuery(booking, '0912345678')).toBe(true)
+    expect(matchesQuery(booking, '345 678')).toBe(true)
+    expect(matchesQuery(booking, 'chan')).toBe(true)
+    expect(matchesQuery(booking, 'pedicure')).toBe(true)
+    expect(matchesQuery(booking, 'noi mi')).toBe(true)
+    expect(matchesQuery(booking, 'lash extensions')).toBe(true)
+    expect(matchesQuery(booking, 'uon mi')).toBe(false)
+
+    const otherBooking: Booking = {
+      ...booking,
+      id: 'b3',
+      phone: '',
+      services: ['other'],
+      otherService: 'Đắp gel',
+    }
+    expect(matchesQuery(otherBooking, 'dap gel')).toBe(true)
   })
 })

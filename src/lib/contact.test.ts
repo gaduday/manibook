@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { contactLink } from './contact'
+import { contactLink, isValidPhone, phoneLink } from './contact'
 import type { NetworkId } from './networks'
 
 describe('contactLink', () => {
@@ -62,5 +62,27 @@ describe('contactLink', () => {
     for (const [network, handle, expected] of cases) {
       expect(contactLink(network, handle)).toEqual(expected)
     }
+  })
+
+  it('BE-T3: validates phone numbers and builds tel: links', () => {
+    expect(isValidPhone('0912 345 678')).toBe(true)
+    expect(isValidPhone('+84 912 345 678')).toBe(true)
+    expect(isValidPhone('(028) 3823-4567')).toBe(true)
+
+    expect(isValidPhone('')).toBe(false)
+    expect(isValidPhone('abc')).toBe(false)
+    expect(isValidPhone('1234567')).toBe(false)
+    expect(isValidPhone('0912345678x')).toBe(false)
+    expect(isValidPhone('1234567890123456')).toBe(false)
+
+    expect(phoneLink('0912 345 678')).toEqual({
+      href: 'tel:0912345678',
+      kind: 'call',
+    })
+    expect(phoneLink('+84 912 345 678')).toEqual({
+      href: 'tel:+84912345678',
+      kind: 'call',
+    })
+    expect(phoneLink('abc')).toBeNull()
   })
 })

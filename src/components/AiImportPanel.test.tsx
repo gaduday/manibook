@@ -23,10 +23,13 @@ describe('AiImportPanel', () => {
 
     const draft: BookingInput = {
       name: 'Lan',
+      phone: '',
       network: 'instagram',
       handle: '@lan',
       date: '2026-12-14',
       time: '14:30',
+      services: [],
+      otherService: '',
       note: 'Gel',
     }
 
@@ -155,10 +158,13 @@ describe('AiImportPanel', () => {
 
     const extract = vi.fn().mockResolvedValue({
       name: 'Lan',
+      phone: '',
       network: 'instagram' as const,
       handle: '@lan',
       date: '2026-12-14',
       time: '14:30',
+      services: [],
+      otherService: '',
       note: 'Gel',
     })
     const prepare = vi.fn().mockResolvedValue({

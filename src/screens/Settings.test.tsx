@@ -9,6 +9,7 @@ import {
   getLastBackupAt,
   getSettings,
   getTheme,
+  saveLanguage,
 } from '../settings'
 import { Settings } from './Settings'
 
@@ -34,18 +35,24 @@ describe('Settings', () => {
 
     await createBooking({
       name: 'Lan',
+      phone: '',
       network: 'instagram',
       handle: '@lan',
       date: '2026-12-14',
       time: '14:30',
+      services: [],
+      otherService: '',
       note: 'Gel',
     })
     await createBooking({
       name: 'Mai',
+      phone: '',
       network: 'facebook',
       handle: '',
       date: '2026-12-15',
       time: '10:00',
+      services: [],
+      otherService: '',
       note: '',
     })
     const backupJson = await exportBackup()
@@ -82,7 +89,7 @@ describe('Settings', () => {
     })
     await user.upload(restoreInput, badFile)
     expect(
-      await screen.findByText('This file is not a Manibook backup.'),
+      await screen.findByText('This file is not a Béa backup.'),
     ).toBeInTheDocument()
   })
 
@@ -274,5 +281,60 @@ describe('Settings', () => {
     )
     expect(screen.getByText('No backup yet')).toBeInTheDocument()
     expect(getLastBackupAt()).toBeNull()
+  })
+
+  it('BE-T19: downloads backup using a bea-backup-YYYY-MM-DD.json filename', async () => {
+    const user = userEvent.setup()
+
+    Object.defineProperty(navigator, 'canShare', {
+      value: undefined,
+      configurable: true,
+      writable: true,
+    })
+    Object.defineProperty(navigator, 'share', {
+      value: undefined,
+      configurable: true,
+      writable: true,
+    })
+
+    let downloadedName = ''
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      downloadedName = this.download
+    })
+
+    render(<Settings />)
+    await user.click(screen.getByRole('button', { name: 'Download backup' }))
+
+    expect(await screen.findByText(/^Last backup:/)).toBeInTheDocument()
+    expect(downloadedName).toMatch(/^bea-backup-\d{4}-\d{2}-\d{2}\.json$/)
+  })
+
+  it('BE-T22: renders an icon-only Back button with accessible label on Settings in en and vi', async () => {
+    const user = userEvent.setup()
+    window.location.hash = '#/settings'
+
+    const { unmount } = render(<Settings />)
+    const enBackBtn = screen.getByRole('button', { name: 'Back' })
+    expect(enBackBtn.textContent?.trim()).toBe('')
+    const enSvg = enBackBtn.querySelector('svg')
+    expect(enSvg).not.toBeNull()
+    expect(enSvg).toHaveAttribute('aria-hidden', 'true')
+    await user.click(enBackBtn)
+    expect(window.location.hash).toBe('#/')
+    unmount()
+
+    saveLanguage('vi')
+    window.location.hash = '#/settings'
+    render(<Settings />)
+
+    const viBackBtn = screen.getByRole('button', { name: 'Quay lại' })
+    expect(viBackBtn.textContent?.trim()).toBe('')
+    const viSvg = viBackBtn.querySelector('svg')
+    expect(viSvg).not.toBeNull()
+    expect(viSvg).toHaveAttribute('aria-hidden', 'true')
+    await user.click(viBackBtn)
+    expect(window.location.hash).toBe('#/')
   })
 })

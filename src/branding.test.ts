@@ -1,0 +1,52 @@
+/// <reference types="node" />
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+
+function readPngDimensions(relPath: string): { width: number; height: number } {
+  const buf = fs.readFileSync(path.join(ROOT, relPath))
+  expect(buf.subarray(0, 8)).toEqual(PNG_SIGNATURE)
+  expect(buf.toString('ascii', 12, 16)).toBe('IHDR')
+  return {
+    width: buf.readUInt32BE(16),
+    height: buf.readUInt32BE(20),
+  }
+}
+
+describe('branding', () => {
+  it('BE-T20: configures Béa title, manifest names, and generated PNG icons without icon.svg', () => {
+    const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')
+    expect(indexHtml).toContain('<title>Béa</title>')
+    expect(indexHtml).toMatch(
+      /<meta\s+name="apple-mobile-web-app-title"\s+content="Béa"\s*\/?>/,
+    )
+    expect(indexHtml).not.toContain('icon.svg')
+
+    const viteConfig = fs.readFileSync(path.join(ROOT, 'vite.config.ts'), 'utf8')
+    expect(viteConfig).toContain("name: 'Béa'")
+    expect(viteConfig).toContain("short_name: 'Béa'")
+
+    expect(readPngDimensions('public/apple-touch-icon-180x180.png')).toEqual({
+      width: 180,
+      height: 180,
+    })
+    expect(readPngDimensions('public/pwa-192x192.png')).toEqual({
+      width: 192,
+      height: 192,
+    })
+    expect(readPngDimensions('public/pwa-512x512.png')).toEqual({
+      width: 512,
+      height: 512,
+    })
+    expect(readPngDimensions('public/maskable-icon-512x512.png')).toEqual({
+      width: 512,
+      height: 512,
+    })
+
+    expect(fs.existsSync(path.join(ROOT, 'public/icon.svg'))).toBe(false)
+  })
+})

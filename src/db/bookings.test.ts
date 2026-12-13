@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { BookingInput } from '../lib/types'
+import type { Booking, BookingInput } from '../lib/types'
 import {
   createBooking,
   deleteBooking,
@@ -8,13 +8,17 @@ import {
   updateBooking,
   validateBookingInput,
 } from './bookings'
+import { db } from './db'
 
 const validInput: BookingInput = {
   name: '  Lan ',
+  phone: '',
   network: 'instagram',
   handle: ' @lan ',
   date: '2026-12-14',
   time: '14:30',
+  services: [],
+  otherService: '',
   note: ' Gel ',
 }
 
@@ -29,9 +33,12 @@ describe('bookings db', () => {
     expect(created).toEqual({
       id: created.id,
       name: 'Lan',
+      phone: '',
       network: 'instagram',
       handle: '@lan',
       start: '2026-12-14T14:30',
+      services: [],
+      otherService: '',
       note: 'Gel',
       createdAt: now.toISOString(),
       updatedAt: now.toISOString(),
@@ -64,10 +71,13 @@ describe('bookings db', () => {
 
     const changed: BookingInput = {
       name: 'Lan Nguyen',
+      phone: '',
       network: 'facebook',
       handle: 'lan.fb',
       date: '2026-12-15',
       time: '16:00',
+      services: [],
+      otherService: '',
       note: 'French tips',
     }
 
@@ -75,9 +85,12 @@ describe('bookings db', () => {
     expect(updated).toEqual({
       id: created.id,
       name: 'Lan Nguyen',
+      phone: '',
       network: 'facebook',
       handle: 'lan.fb',
       start: '2026-12-15T16:00',
+      services: [],
+      otherService: '',
       note: 'French tips',
       createdAt: t1.toISOString(),
       updatedAt: t2.toISOString(),
@@ -128,5 +141,67 @@ describe('bookings db', () => {
     ])
 
     expect(await getBooking(created.id)).toBeUndefined()
+  })
+
+  it('BE-T4: validates optional phone number and reports only phone error when invalid', () => {
+    expect(validateBookingInput({ ...validInput, phone: '' })).toEqual({
+      ok: true,
+    })
+    expect(
+      validateBookingInput({ ...validInput, phone: '0912 345 678' }),
+    ).toEqual({ ok: true })
+    expect(validateBookingInput({ ...validInput, phone: '12ab' })).toEqual({
+      ok: false,
+      errors: { phone: 'Check the phone number' },
+    })
+  })
+
+  it('BE-T5: normalizes phone, services, and otherService on create and update', async () => {
+    const created = await createBooking({
+      ...validInput,
+      phone: ' 0912 345 678 ',
+      services: ['pedicure', 'natural', 'natural'],
+      otherService: ' x ',
+    })
+
+    expect(created.phone).toBe('0912 345 678')
+    expect(created.services).toEqual(['natural', 'pedicure'])
+    expect(created.otherService).toBe('')
+    expect(await getBooking(created.id)).toEqual(created)
+
+    const updated = await updateBooking(created.id, {
+      ...validInput,
+      phone: ' 0912 345 678 ',
+      services: ['other'],
+      otherService: ' Đắp gel ',
+    })
+
+    expect(updated.services).toEqual(['other'])
+    expect(updated.otherService).toBe('Đắp gel')
+    expect(await getBooking(created.id)).toEqual(updated)
+  })
+
+  it('BE-T6: returns default phone, services, and otherService when reading legacy records', async () => {
+    const legacy = {
+      id: 'legacy-1',
+      name: 'Lan',
+      network: 'instagram' as const,
+      handle: '@lan',
+      start: '2026-12-14T14:30',
+      note: 'Keep this note',
+      createdAt: '2026-12-01T00:00:00.000Z',
+      updatedAt: '2026-12-01T00:00:00.000Z',
+    }
+    await db.bookings.put(legacy as unknown as Booking)
+
+    const expected = {
+      ...legacy,
+      phone: '',
+      services: [],
+      otherService: '',
+    }
+
+    expect(await getBooking('legacy-1')).toEqual(expected)
+    expect(await listBookings()).toEqual([expected])
   })
 })

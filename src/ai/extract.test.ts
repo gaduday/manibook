@@ -99,10 +99,13 @@ describe('ai extract', () => {
 
     expect(parseExtractResponse(messyBody)).toEqual({
       name: 'Lan',
+      phone: '',
       network: 'other',
       handle: '@lan',
       date: '',
       time: '',
+      services: [],
+      otherService: '',
       note: 'Gel',
     })
 
@@ -126,10 +129,13 @@ describe('ai extract', () => {
 
     expect(parseExtractResponse(validBody)).toEqual({
       name: 'Lan',
+      phone: '',
       network: 'instagram',
       handle: '@lan.nails',
       date: '2026-12-20',
       time: '14:30',
+      services: [],
+      otherService: '',
       note: 'Gel, almond shape',
     })
   })
@@ -238,10 +244,13 @@ describe('ai extract', () => {
     const timeZone = 'America/Chicago'
     const draft = {
       name: 'Lan',
+      phone: '',
       network: 'instagram' as const,
       handle: '@lan',
       date: '2026-12-14',
       time: '14:30',
+      services: [] as const,
+      otherService: '',
       note: 'Gel',
     }
 
@@ -315,5 +324,121 @@ describe('ai extract', () => {
       expect(err.kind).toBe(expectedKind)
       expect(err.message).toBe(extractErrorMessage(expectedKind))
     }
+  })
+
+  it('BE-T8: documents phone, services, otherService, all six service ids, and a 9-key example JSON in EXTRACT_SYSTEM_PROMPT', () => {
+    expect(EXTRACT_SYSTEM_PROMPT).toContain('phone')
+    expect(EXTRACT_SYSTEM_PROMPT).toContain('services')
+    expect(EXTRACT_SYSTEM_PROMPT).toContain('otherService')
+
+    for (const id of [
+      'natural',
+      'extensions',
+      'pedicure',
+      'lashLift',
+      'lashExtensions',
+      'other',
+    ]) {
+      expect(EXTRACT_SYSTEM_PROMPT).toContain(id)
+    }
+
+    const match = EXTRACT_SYSTEM_PROMPT.match(/Example JSON:\s*(\{[^\n]*\})/)
+    expect(match).not.toBeNull()
+    const example = JSON.parse(match![1]) as Record<string, unknown>
+    expect(Object.keys(example).sort()).toEqual([
+      'date',
+      'handle',
+      'name',
+      'network',
+      'note',
+      'otherService',
+      'phone',
+      'services',
+      'time',
+    ])
+  })
+
+  it('BE-T9: parses and normalizes phone, services, and otherService in parseExtractResponse', () => {
+    const wrap = (obj: Record<string, unknown>) => ({
+      choices: [
+        {
+          finish_reason: 'stop',
+          message: { content: JSON.stringify(obj) },
+        },
+      ],
+    })
+
+    expect(
+      parseExtractResponse(
+        wrap({
+          name: 'Lan',
+          phone: '0912 345 678',
+          network: 'zalo',
+          handle: '0912 345 678',
+          date: '2026-12-20',
+          time: '14:30',
+          services: ['pedicure', 'natural', 'nope'],
+          otherService: '',
+          note: 'Gel',
+        }),
+      ),
+    ).toEqual({
+      name: 'Lan',
+      phone: '0912 345 678',
+      network: 'zalo',
+      handle: '0912 345 678',
+      date: '2026-12-20',
+      time: '14:30',
+      services: ['natural', 'pedicure'],
+      otherService: '',
+      note: 'Gel',
+    })
+
+    const badPhoneAndMissingServices = parseExtractResponse(
+      wrap({
+        name: 'Mai',
+        phone: 'call me',
+        network: 'instagram',
+        handle: '@mai',
+        date: '',
+        time: '',
+        note: '',
+      }),
+    )
+    expect(badPhoneAndMissingServices.phone).toBe('')
+    expect(badPhoneAndMissingServices.services).toEqual([])
+    expect(badPhoneAndMissingServices.otherService).toBe('')
+
+    const inferredOther = parseExtractResponse(
+      wrap({
+        name: 'Hoa',
+        phone: '',
+        network: 'other',
+        handle: '',
+        date: '',
+        time: '',
+        services: ['natural'],
+        otherService: 'Đắp gel',
+        note: '',
+      }),
+    )
+    expect(inferredOther.services).toEqual(['natural', 'other'])
+    expect(inferredOther.otherService).toBe('Đắp gel')
+
+    const otherWithoutText = parseExtractResponse(
+      wrap({
+        name: 'Trang',
+        phone: '',
+        network: 'other',
+        handle: '',
+        date: '',
+        time: '',
+        services: ['other'],
+        otherService: '',
+        note: '',
+      }),
+    )
+    expect(otherWithoutText.services).toEqual(['other'])
+    expect(otherWithoutText.otherService).toBe('')
   })
 })

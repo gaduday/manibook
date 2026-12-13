@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createBooking } from '../db/bookings'
 import { db } from '../db/db'
+import { saveLanguage } from '../settings'
 import { BookingList } from './BookingList'
 
 afterEach(() => {
@@ -18,26 +19,35 @@ describe('BookingList', () => {
 
     await createBooking({
       name: 'Nguyễn Thị Đào',
+      phone: '',
       network: 'instagram',
       handle: '@dao',
       date: '2026-12-11',
       time: '16:00',
+      services: [],
+      otherService: '',
       note: 'Gel',
     })
     await createBooking({
       name: 'Mai',
+      phone: '',
       network: 'facebook',
       handle: '',
       date: '2026-12-13',
       time: '09:30',
+      services: [],
+      otherService: '',
       note: '',
     })
     await createBooking({
       name: 'Lan',
+      phone: '',
       network: 'zalo',
       handle: '',
       date: '2026-12-10',
       time: '10:00',
+      services: [],
+      otherService: '',
       note: '',
     })
 
@@ -85,10 +95,13 @@ describe('BookingList', () => {
 
     await createBooking({
       name: 'Lan',
+      phone: '',
       network: 'instagram',
       handle: '@lan',
       date: '2026-12-11',
       time: '16:00',
+      services: [],
+      otherService: '',
       note: 'Gel',
     })
 
@@ -115,10 +128,13 @@ describe('BookingList', () => {
 
     await createBooking({
       name: 'Lan',
+      phone: '',
       network: 'sms',
       handle: '0901234567',
       date: '2026-12-11',
       time: '14:30',
+      services: [],
+      otherService: '',
       note: 'Gel',
     })
 
@@ -163,10 +179,13 @@ describe('BookingList', () => {
 
     await createBooking({
       name: 'Lan',
+      phone: '',
       network: 'instagram',
       handle: '@lan',
       date: '2026-12-14',
       time: '14:30',
+      services: [],
+      otherService: '',
       note: '',
     })
 
@@ -182,5 +201,55 @@ describe('BookingList', () => {
     await user.clear(searchInput)
     await user.click(screen.getByRole('tab', { name: 'Past' }))
     expect(screen.getByText('No past bookings')).toBeInTheDocument()
+  })
+
+  it('BE-T18: shows Béa heading, service summary joined with note line, note-only line, and phone fallback in row meta', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 11, 10, 0))
+    saveLanguage('vi')
+
+    await createBooking({
+      name: 'Lan',
+      phone: '',
+      network: 'instagram',
+      handle: '@lan',
+      date: '2026-12-11',
+      time: '11:00',
+      services: ['natural', 'pedicure'],
+      otherService: '',
+      note: 'gel đỏ\nline 2',
+    })
+    await createBooking({
+      name: 'Mai',
+      phone: '',
+      network: 'facebook',
+      handle: 'mai.fb',
+      date: '2026-12-11',
+      time: '13:00',
+      services: [],
+      otherService: '',
+      note: 'chỉ sơn gel',
+    })
+    await createBooking({
+      name: 'Hoa',
+      phone: '0912 345 678',
+      network: 'zalo',
+      handle: '',
+      date: '2026-12-11',
+      time: '15:00',
+      services: [],
+      otherService: '',
+      note: '',
+    })
+
+    render(<BookingList />)
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Béa' }),
+    ).toBeInTheDocument()
+    expect(await screen.findByText('Tay thật + Chân · gel đỏ')).toBeInTheDocument()
+    expect(screen.queryByText(/line 2/)).not.toBeInTheDocument()
+    expect(screen.getByText('chỉ sơn gel')).toBeInTheDocument()
+    expect(screen.getByText('Zalo · 0912 345 678')).toBeInTheDocument()
   })
 })
