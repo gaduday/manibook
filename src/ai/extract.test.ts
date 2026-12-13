@@ -327,9 +327,14 @@ describe('ai extract', () => {
   })
 
   it('BE-T8: documents phone, services, otherService, all six service ids, and a 9-key example JSON in EXTRACT_SYSTEM_PROMPT', () => {
-    expect(EXTRACT_SYSTEM_PROMPT).toContain('phone')
-    expect(EXTRACT_SYSTEM_PROMPT).toContain('services')
-    expect(EXTRACT_SYSTEM_PROMPT).toContain('otherService')
+    expect(EXTRACT_SYSTEM_PROMPT).toContain(
+      'name, network, handle, phone, date, time, services, otherService, note',
+    )
+
+    const servicesInstruction = EXTRACT_SYSTEM_PROMPT.match(
+      /services:([\s\S]*?)otherService:/,
+    )
+    expect(servicesInstruction).not.toBeNull()
 
     for (const id of [
       'natural',
@@ -339,10 +344,10 @@ describe('ai extract', () => {
       'lashExtensions',
       'other',
     ]) {
-      expect(EXTRACT_SYSTEM_PROMPT).toContain(id)
+      expect(servicesInstruction![1]).toContain(id)
     }
 
-    const match = EXTRACT_SYSTEM_PROMPT.match(/Example JSON:\s*(\{[^\n]*\})/)
+    const match = EXTRACT_SYSTEM_PROMPT.match(/Example JSON:\s*(\{[\s\S]*?\})/)
     expect(match).not.toBeNull()
     const example = JSON.parse(match![1]) as Record<string, unknown>
     expect(Object.keys(example).sort()).toEqual([

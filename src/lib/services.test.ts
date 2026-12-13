@@ -28,6 +28,10 @@ describe('services', () => {
     expect(
       normalizeServices(['pedicure', 'natural', 'pedicure', 'x', 3]),
     ).toEqual(['natural', 'pedicure'])
+    expect(normalizeServices(['extensions', 'natural'])).toEqual([
+      'natural',
+      'extensions',
+    ])
     expect(normalizeServices('natural')).toEqual([])
 
     expect(serviceLabel('natural', 'en')).toBe('Natural nails')
@@ -48,6 +52,9 @@ describe('services', () => {
   it('BE-T2: formats service summaries in canonical order with otherService fallback', () => {
     expect(serviceSummary(['natural', 'pedicure'], '', 'vi')).toBe(
       'Tay thật + Chân',
+    )
+    expect(serviceSummary(['extensions', 'natural'], '', 'en')).toBe(
+      'Natural nails + Nail extensions',
     )
     expect(serviceSummary(['pedicure', 'other'], 'Đắp gel', 'en')).toBe(
       'Pedicure + Đắp gel',

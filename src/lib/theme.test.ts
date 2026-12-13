@@ -56,12 +56,16 @@ describe('theme', () => {
 
   it('BE-T21: uses Béa light (#f7edec) and dark (#120e0e) theme colors in index.html metas and applyTheme', () => {
     const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')
-    expect(indexHtml).toMatch(
-      /<meta\s+name="theme-color"\s+content="#f7edec"\s+media="\(prefers-color-scheme:\s*light\)"\s*\/?>/i,
+    const doc = new DOMParser().parseFromString(indexHtml, 'text/html')
+    const metas = Array.from(doc.querySelectorAll('meta[name="theme-color"]'))
+    const htmlLightMeta = metas.find((m) =>
+      m.getAttribute('media')?.includes('prefers-color-scheme: light'),
     )
-    expect(indexHtml).toMatch(
-      /<meta\s+name="theme-color"\s+content="#120e0e"\s+media="\(prefers-color-scheme:\s*dark\)"\s*\/?>/i,
+    const htmlDarkMeta = metas.find((m) =>
+      m.getAttribute('media')?.includes('prefers-color-scheme: dark'),
     )
+    expect(htmlLightMeta?.getAttribute('content')?.toLowerCase()).toBe('#f7edec')
+    expect(htmlDarkMeta?.getAttribute('content')?.toLowerCase()).toBe('#120e0e')
 
     const lightMeta = document.createElement('meta')
     lightMeta.name = 'theme-color'

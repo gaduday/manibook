@@ -531,9 +531,15 @@ describe('BookingEditor', () => {
     expect(screen.getByLabelText('Phone number')).toHaveFocus()
     expect(await listBookings()).toEqual([])
 
-    await user.clear(screen.getByLabelText('Phone number'))
     await user.type(screen.getByLabelText('Date'), '2026-12-14')
     await user.type(screen.getByLabelText('Time'), '14:30')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(screen.getByText('Check the phone number')).toBeInTheDocument()
+    expect(screen.getByLabelText('Phone number')).toHaveFocus()
+    expect(await listBookings()).toEqual([])
+
+    await user.clear(screen.getByLabelText('Phone number'))
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
     await waitFor(() => {

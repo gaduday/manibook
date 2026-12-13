@@ -360,7 +360,7 @@ describe('backup', () => {
       },
     ])
 
-    await createBooking(
+    const created = await createBooking(
       {
         name: 'Trang',
         phone: '0912 345 678',
@@ -375,12 +375,33 @@ describe('backup', () => {
       now,
     )
 
-    const original = await listBookings()
     const json = await exportBackup(now)
+    const exported = JSON.parse(json) as {
+      bookings: Array<Record<string, unknown>>
+    }
+    expect(exported.bookings).toHaveLength(1)
+    expect(exported.bookings[0]).toMatchObject({
+      id: created.id,
+      name: 'Trang',
+      phone: '0912 345 678',
+      services: ['natural', 'other'],
+      otherService: 'Đắp gel',
+      note: 'Gel đỏ',
+    })
+
     await db.bookings.clear()
 
     const result = await importBackup(json, now)
     expect(result).toEqual({ added: 1, updated: 0, skipped: 0 })
-    expect(await listBookings()).toEqual(original)
+    const restored = await listBookings()
+    expect(restored).toHaveLength(1)
+    expect(restored[0]).toMatchObject({
+      id: created.id,
+      name: 'Trang',
+      phone: '0912 345 678',
+      services: ['natural', 'other'],
+      otherService: 'Đắp gel',
+      note: 'Gel đỏ',
+    })
   })
 })

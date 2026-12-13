@@ -78,6 +78,8 @@ describe('mergeDraft', () => {
       note: 'keep note',
     }
 
+    const snapshot = structuredClone(form)
+
     const emptyIncoming: BookingInput = {
       name: '',
       phone: '  ',
@@ -90,7 +92,8 @@ describe('mergeDraft', () => {
       note: '',
     }
 
-    expect(mergeDraft(form, emptyIncoming)).toEqual(form)
+    expect(mergeDraft(form, emptyIncoming)).toEqual(snapshot)
+    expect(form).toEqual(snapshot)
 
     const filledIncoming: BookingInput = {
       name: '',
@@ -105,11 +108,12 @@ describe('mergeDraft', () => {
     }
 
     expect(mergeDraft(form, filledIncoming)).toEqual({
-      ...form,
+      ...snapshot,
       phone: '0912 345 678',
       services: ['pedicure'],
       otherService: 'Đắp gel',
       note: 'new note',
     })
+    expect(form).toEqual(snapshot)
   })
 })

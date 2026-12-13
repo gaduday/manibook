@@ -66,5 +66,15 @@ describe('search', () => {
       otherService: 'Đắp gel',
     }
     expect(matchesQuery(otherBooking, 'dap gel')).toBe(true)
+
+    const formattedPhoneBooking: Booking = {
+      ...booking,
+      id: 'b4',
+      phone: '0912-345-678',
+      services: [],
+      otherService: '',
+    }
+    expect(matchesQuery(formattedPhoneBooking, '0912-345')).toBe(true)
+    expect(matchesQuery(formattedPhoneBooking, '0912345678')).toBe(true)
   })
 })

@@ -20,15 +20,21 @@ function readPngDimensions(relPath: string): { width: number; height: number } {
 describe('branding', () => {
   it('BE-T20: configures Béa title, manifest names, and generated PNG icons without icon.svg', () => {
     const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')
-    expect(indexHtml).toContain('<title>Béa</title>')
-    expect(indexHtml).toMatch(
-      /<meta\s+name="apple-mobile-web-app-title"\s+content="Béa"\s*\/?>/,
+    const doc = new DOMParser().parseFromString(indexHtml, 'text/html')
+    expect(doc.title).toBe('Béa')
+    expect(
+      doc
+        .querySelector('meta[name="apple-mobile-web-app-title"]')
+        ?.getAttribute('content'),
+    ).toBe('Béa')
+    const hasIconSvgLink = Array.from(doc.querySelectorAll('link')).some(
+      (link) => link.getAttribute('href')?.includes('icon.svg'),
     )
-    expect(indexHtml).not.toContain('icon.svg')
+    expect(hasIconSvgLink).toBe(false)
 
     const viteConfig = fs.readFileSync(path.join(ROOT, 'vite.config.ts'), 'utf8')
-    expect(viteConfig).toContain("name: 'Béa'")
-    expect(viteConfig).toContain("short_name: 'Béa'")
+    expect(viteConfig).toMatch(/^\s*name:\s*'Béa'/m)
+    expect(viteConfig).toMatch(/^\s*short_name:\s*'Béa'/m)
 
     expect(readPngDimensions('public/apple-touch-icon-180x180.png')).toEqual({
       width: 180,

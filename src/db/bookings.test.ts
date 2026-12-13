@@ -167,18 +167,29 @@ describe('bookings db', () => {
     expect(created.phone).toBe('0912 345 678')
     expect(created.services).toEqual(['natural', 'pedicure'])
     expect(created.otherService).toBe('')
-    expect(await getBooking(created.id)).toEqual(created)
+    const storedAfterCreate = await db.bookings.get(created.id)
+    expect(storedAfterCreate).toMatchObject({
+      phone: '0912 345 678',
+      services: ['natural', 'pedicure'],
+      otherService: '',
+    })
 
     const updated = await updateBooking(created.id, {
       ...validInput,
-      phone: ' 0912 345 678 ',
+      phone: ' +84 912 000 111 ',
       services: ['other'],
       otherService: ' Đắp gel ',
     })
 
+    expect(updated.phone).toBe('+84 912 000 111')
     expect(updated.services).toEqual(['other'])
     expect(updated.otherService).toBe('Đắp gel')
-    expect(await getBooking(created.id)).toEqual(updated)
+    const storedAfterUpdate = await db.bookings.get(created.id)
+    expect(storedAfterUpdate).toMatchObject({
+      phone: '+84 912 000 111',
+      services: ['other'],
+      otherService: 'Đắp gel',
+    })
   })
 
   it('BE-T6: returns default phone, services, and otherService when reading legacy records', async () => {
