@@ -1,8 +1,8 @@
 # Manibook wiki
 
-Manibook is a private nail-booking PWA for one user on an iPhone Home Screen. It stores bookings (client name, social network, handle, date, time, note) in IndexedDB on the phone. It fills the booking form from chat screenshots or pasted chat text with the DeepSeek API, called straight from the browser with the user's own key. There is no backend. UI in English or Vietnamese, light/dark/auto.
+The app is branded **Béa** ("Béa — Nails - Eyelashes", the user's salon); the repo, DB and code still say Manibook. It is a private nail and lash booking PWA for one user on an iPhone Home Screen. It stores bookings (client name, phone, social network, handle, date, time, services, note) in IndexedDB on the phone. It fills the booking form from chat screenshots or pasted chat text with the DeepSeek API, called straight from the browser with the user's own key. There is no backend. UI in English or Vietnamese, light/dark/auto.
 
-- Live site: `https://gaduday.github.io/manibook/` (GitHub repo `gaduday/manibook`, Pages deployed by `.github/workflows/deploy.yml` on push to `main`). A custom domain may come later.
+- Live site: `https://gaduday.github.io/manibook/` (GitHub repo `gaduday/manibook`, Pages deployed by `.github/workflows/deploy.yml` on push to `main`). Planned move to `bobeo.app` (DNS at Name.com) — see [[gotchas]] → Custom domain.
 - Top priority from the user: easy one-handed use on an iPhone with a clean UI (see [[conventions]] → Phone UI).
 - User-facing install and setup steps are in `README.md`.
 
@@ -11,7 +11,7 @@ Manibook is a private nail-booking PWA for one user on an iPhone Home Screen. It
 - Vite 8 + React 19 + TypeScript 7 (`package.json`, `vite.config.ts`)
 - Dexie 4 over IndexedDB (`src/db/db.ts`)
 - DeepSeek chat completions via plain `fetch` (`src/ai/extract.ts`). No AI SDK dependency.
-- `vite-plugin-pwa` 2 (manifest + service worker, `vite.config.ts`). `@vite-pwa/assets-generator` makes icons from `public/icon.svg` (`pwa-assets.config.ts`).
+- `vite-plugin-pwa` 2 (manifest + service worker, `vite.config.ts`). `@vite-pwa/assets-generator` makes icons from `assets/bea-icon.png` (`pwa-assets.config.ts`; see [[modules/branding]]).
 - Tests: Vitest 5 + jsdom 31 + fake-indexeddb + Testing Library. Lint: oxlint (`.oxlintrc.json`).
 
 ## Commands
@@ -22,7 +22,7 @@ Manibook is a private nail-booking PWA for one user on an iPhone Home Screen. It
 | `npm test` | All tests once (`vitest run`) |
 | `npx vitest run src/db/backup.test.ts -t "T19"` | One file, one test |
 | `npm run check` | oxlint, then `tsc -b`, then `vite build` |
-| `npm run icons` | Regenerate PNG icons and `favicon.ico` in `public/` |
+| `npm run icons` | Regenerate PNG icons and `favicon.ico` next to `assets/bea-icon.png`; then move them to `public/` |
 
 Run `npm test` and `npm run check` before every commit. CI runs `npm ci`, `npm test`, `npm run build` on Node 22.
 
@@ -32,7 +32,8 @@ Run `npm test` and `npm run check` before every commit. CI runs `npm ci`, `npm t
 - [[modules/ai-import]]: screenshot/text → DeepSeek → form draft
 - [[modules/storage]]: Dexie DB, booking CRUD, backup/restore, settings in localStorage
 - [[modules/ui]]: hash router, screens, list grouping and search, editor behaviour
-- [[modules/i18n-and-theme]]: English/Vietnamese texts, Auto/Light/Dark
+- [[modules/i18n-and-theme]]: English/Vietnamese texts, Auto/Light/Dark, color tokens
+- [[modules/branding]]: Béa name, icons, palette, names that stay `manibook`
 - [[modules/calendar-and-files]]: `.ics` export, share sheet and downloads, Message/Call links
 - [[conventions]]: code patterns, phone UI rules, review standards
 - [[testing]]: test layout, setup, IDs, how to run one test, live API check, phone screenshots

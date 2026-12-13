@@ -1,6 +1,6 @@
 # Testing
 
-Vitest + jsdom + Testing Library. 66 tests in 20 files as of 2026-12-12 (after deepseek-phone-ui). All run in a few seconds.
+Vitest + jsdom + Testing Library. 90 tests in 22 files as of 2026-12-13 (after bea-brand). All run in a few seconds.
 
 ## Layout
 
@@ -14,7 +14,7 @@ Vitest + jsdom + Testing Library. 66 tests in 20 files as of 2026-12-12 (after d
 
 ## Test IDs
 
-- Test names start with an ID: `T1`–`T41` (original spec), `CR1-*` and `CR2-*` (fixes from code reviews 1 and 2), `DS-T1`–`DS-T25` (deepseek-phone-ui: DeepSeek, i18n, theme, contact links, phone UI). Example: `it('DS-T23: merges AI draft against edits made while loading')` in `src/screens/BookingEditor.test.tsx`.
+- Test names start with an ID: `T1`–`T41` (original spec), `CR1-*` and `CR2-*` (fixes from code reviews 1 and 2), `DS-T1`–`DS-T25` (deepseek-phone-ui: DeepSeek, i18n, theme, contact links, phone UI), `BE-T1`–`BE-T23` (bea-brand: services, phone, branding, colors, back arrow). Example: `it('DS-T23: merges AI draft against edits made while loading')` in `src/screens/BookingEditor.test.tsx`.
 - New tests: use the next free ID, or a prefix naming the task.
 
 ## Running
@@ -27,6 +27,8 @@ Vitest + jsdom + Testing Library. 66 tests in 20 files as of 2026-12-12 (after d
 ## Patterns
 
 - Screens: render with props that inject fakes (`extract`, `prepare`), drive with `@testing-library/user-event`, then assert on the DB (`listBookings()`) and `window.location.hash`.
+- Files on disk (`src/branding.test.ts`, BE-T21 in `src/lib/theme.test.ts`): `/// <reference types="node" />` at the top (the app tsconfig only has `vite/client` types), read with `node:fs`, parse HTML with `DOMParser`, read PNG size from the IHDR chunk.
+- Legacy records: put an object without the new fields straight into `db.bookings` and read it back through `getBooking`/`listBookings` (BE-T6).
 - DeepSeek: tests pass a fake `fetchImpl` to `extractBooking` that returns OpenAI-format JSON or an HTTP status (`src/ai/extract.test.ts`). No network.
 - Language: set `saveLanguage('vi')` before render; components re-render through `subscribeSettings`. Theme tests check `html[data-theme]` and both `theme-color` metas (`src/lib/theme.test.ts`).
 - Clipboard: stub `navigator.clipboard.read` with `Object.defineProperty` and restore it in `afterEach` with `Reflect.deleteProperty` (`src/components/AiImportPanel.test.tsx`).

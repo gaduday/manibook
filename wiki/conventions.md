@@ -50,9 +50,13 @@ Easy one-hand use on an iPhone is the top priority. The reviewer checks:
 - The main action (Save) is always on screen: sticky `.action-bar` outside the form (`src/screens/BookingEditor.tsx`).
 - On a validation error, focus and center the first invalid field.
 - Destructive actions sit apart from the main ones (`.danger-zone`) and ask to confirm.
-- Inputs use the right `type` (`date`, `time`, `password` for the key) and font size ≥ 16 px so iOS does not zoom on focus.
-- Every color works in light and dark; motion has a `prefers-reduced-motion` fallback that keeps the meaning (static tint for AI-filled fields).
-- UI changes are checked with phone-size screenshots (390×844, light and dark, en and vi) — see [[testing]].
+- Inputs use the right `type` (`date`, `time`, `tel` for phone, `password` for the key) and font size ≥ 16 px so iOS does not zoom on focus.
+- Pick-from-a-list fields with few options use tappable chips (`<button aria-pressed>` in a `<fieldset>`), not a `<select>` (services in `src/components/BookingForm.tsx`).
+- Icon-only buttons have an `aria-label` from `STRINGS` and an `aria-hidden` SVG (`src/components/BackButton.tsx`).
+- Colors only through the tokens in `src/styles.css`; text on an accent background uses `var(--on-accent)`. Body and muted text keep ≥ 4.5:1 contrast on `--bg` and `--surface-subtle`.
+- Every color works in light and dark (check the dark accent, which is blush, not black); motion has a `prefers-reduced-motion` fallback that keeps the meaning (static tint for AI-filled fields).
+- UI changes are checked with phone-size screenshots (390×844, light and dark, en and vi) — see [[testing]]. List rows must keep their key text visible with long English labels.
+- Visual choices (icon, colors, layout) are shown to the user as rendered previews before they decide.
 
 ## Recipes
 

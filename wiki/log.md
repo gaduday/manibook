@@ -40,3 +40,22 @@ Lessons:
 - DeepSeek traps (images only on flash, thinking on by default, blank JSON content) in [[gotchas]] and [[modules/ai-import]].
 - Phone screenshot and live-check methods in [[testing]] (review 2: the tall-thumbnail bug was found only in a screenshot).
 - The site moved to gaduday; the `bobeo.me` gotcha replaced in [[gotchas]].
+
+## 2026-12-13 · bea-brand · branch `agent/bea-brand`
+
+Rebranded the app as Béa (name, Home Screen icon from the user's logo, blush/black palette with a dark variant, serif title), added an optional phone field, a multi-select services picker (Tay thật, Tay úp, Chân, Uốn mi, Nối mi, Khác with free text) next to the free note, and an icon-only bold back arrow.
+
+- Files: new `src/lib/services.ts`, `src/components/BackButton.tsx`, `assets/bea-logo.jpg`, `assets/bea-icon.png`, `src/branding.test.ts`; changed types, `src/db/bookings.ts`, `src/db/backup.ts`, `src/ai/extract.ts`, merge, search, `.ics`, contact, strings, form, editor, list, Settings, `src/styles.css`, `src/lib/theme.ts`, `index.html`, `vite.config.ts`, `pwa-assets.config.ts`, six icons in `public/`, `README.md`.
+- Tests: 90 passing in 22 files (`BE-T1`–`BE-T23`). `npm run check` passes.
+- Reviews: test review ×2, code review ×2. Left as NITs: create/update throw on a non-string phone from an untyped caller (F12), nested ternary (O1), note cut when all six services are picked (O3).
+- Interview used rendered previews: three icon crops on a mock Home Screen, then current vs Béa colors in light and dark. The user picked icon C and Béa colors after seeing them.
+- Not done in this task: the `bobeo.app` domain switch (waits for the user's DNS change at Name.com).
+
+Lessons:
+
+- Added [[modules/branding]] (icon pipeline, palette, names that stay `manibook`).
+- iOS Home Screen apps lose their data when the icon is removed; noted in [[gotchas]] (review 1, F14: the README said the data would stay).
+- Custom domain = new origin, data must be backed up and restored; noted in [[gotchas]].
+- List rows with long English labels hid the note; Phone UI rule added in [[conventions]] (review 1, F13).
+- Contrast rule (≥ 4.5:1 for muted text) added in [[conventions]] (OCR O2).
+- Reviewer BLOCKING calls on untyped callers and all-options-at-once inputs were dropped to NIT (F12, O3, test-review F4/F10).

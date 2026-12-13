@@ -12,12 +12,12 @@ Turns up to 5 chat screenshots and/or pasted chat text into a `BookingInput` dra
 - `src/ai/image.ts:prepareImage`: draws the image on a canvas scaled by `fitWithin` (longest edge ≤ 1568 px) and returns base64 JPEG at quality 0.85.
 - `src/ai/extract.ts`:
   - `DEEPSEEK_URL`, `DEEPSEEK_MODEL = 'deepseek-flash'` (the only DeepSeek model that reads images), `REQUEST_TIMEOUT_MS = 90_000`.
-  - `EXTRACT_SYSTEM_PROMPT`: field rules, allowed network ids, and an example JSON object (JSON mode needs the word "json" and an example).
+  - `EXTRACT_SYSTEM_PROMPT`: keys `name, network, handle, phone, date, time, services, otherService, note`; field rules, allowed network ids, the six service ids with Vietnamese trigger words ("tay thật", "úp móng", "chân", "uốn mi", "nối mi"), and an example JSON object (JSON mode needs the word "json" and an example).
   - `buildExtractRequest`: system message + user message of `image_url` blocks (`data:<mediaType>;base64,...`) in order, then a text block starting `Today is <weekday>, <YYYY-MM-DD>, <HH:mm>, time zone <IANA>.` Body: `response_format: {type:'json_object'}`, `thinking: {type:'disabled'}`, `max_tokens: 2000`, `stream: false`.
-  - `parseExtractResponse`: `finish_reason 'content_filter'` or `message.refusal` → `refused`; `'length'`, blank/non-JSON content → `bad-response`; unknown network → `'other'`; invalid date/time → `''`.
+  - `parseExtractResponse`: `finish_reason 'content_filter'` or `message.refusal` → `refused`; `'length'`, blank/non-JSON content → `bad-response`; unknown network → `'other'`; invalid date/time → `''`; phone failing `isValidPhone` → `''`; services via `normalizeServices`; a non-empty `otherService` adds `'other'`, and `otherService` is cleared when `'other'` is absent.
   - `extractBooking(input, fetchImpl = fetch)`: blank key → `no-key`, no input → `empty` (no request). HTTP 401/403 → `bad-key`, 402 → `no-balance`, 429/500/502/503/504 → `busy`, other non-2xx → `failed`. Fetch `TimeoutError`/`AbortError` → `busy`, other rejection → `offline`.
   - Messages: `extractErrorMessage(kind, lang)` reads `STRINGS[lang].extractErrors` (`src/i18n/strings.ts`).
-- `src/lib/merge.ts:mergeDraft`: a non-empty draft field replaces the form field; draft network `'other'` keeps the form's network.
+- `src/lib/merge.ts:mergeDraft`: a non-empty draft field replaces the form field; draft network `'other'` keeps the form's network; non-empty draft `services` replace the form's, empty keeps them.
 - `src/screens/BookingEditor.tsx`: merges the draft into `latestFormRef.current` (not the render-time `form`), marks changed fields, shows `t.filled(n)`, scrolls the form into view.
 
 ## Measured (2026-12-12, live key, fast mode)

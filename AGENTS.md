@@ -7,5 +7,7 @@ Project wiki: wiki/README.md — read it first.
 - The DeepSeek API key must never enter backups, logs, fixtures or commits.
 - The model is `deepseek-flash` (the only DeepSeek model that reads images). Keep `thinking: { type: 'disabled' }` in the request.
 - Every UI text goes through `src/i18n/strings.ts` in both English and Vietnamese.
+- The app is named Béa for users; keep the internal `manibook` names (DB, storage keys, backup marker, `.ics` UID) — renaming them loses data. See `wiki/modules/branding.md`.
+- Removing the iPhone Home Screen icon deletes the app's bookings. Any instruction to re-add the app must say: download a backup first, restore after.
 - Repo `gaduday/manibook`, commits authored by gaduday. Never use the `doaptech` account for this project.
 - Pushing to `main` deploys to GitHub Pages at `https://gaduday.github.io/manibook/`.

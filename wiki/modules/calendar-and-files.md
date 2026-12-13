@@ -5,7 +5,7 @@
 ## Key files
 
 - `src/lib/ics.ts`:
-  - `buildIcs(booking, { now, durationMin = 60, alarmMinBefore = 60, lang = 'en' })`: one `VEVENT` with a `VALARM` (`TRIGGER:-PT60M`, alarm text `Reminder` / `Nhắc lịch`).
+  - `buildIcs(booking, { now, durationMin = 60, alarmMinBefore = 60, lang = 'en' })`: one `VEVENT` with a `VALARM` (`TRIGGER:-PT60M`, alarm text `Reminder` / `Nhắc lịch`). `DESCRIPTION` lines, each only if non-empty: `<Network>: <handle>`, `Phone:`/`SĐT: <phone>`, `serviceSummary`, note. `PRODID`/`UID ...@manibook` unchanged on purpose (re-adding updates the same event).
   - `UID` is `<booking id>@manibook`.
   - `SUMMARY` is `💅 <name>`. `DESCRIPTION` is `<Network>: <handle>` then the note.
   - `DTSTART`/`DTEND` are floating local times (`YYYYMMDDTHHmmss`, no `Z`, no `TZID`). `formatFloatingDateTime` uses `Date.UTC` only for minute arithmetic.
@@ -23,6 +23,8 @@
 - jsdom has no `URL.createObjectURL`. `src/test/setup.ts` stubs it when missing.
 
 ## Contact links (`src/lib/contact.ts`)
+
+- `isValidPhone(value)`: 8–15 digits, only digits, spaces and `+ - . ( )`; `''` → false. `phoneLink(phone)` → `{ href: 'tel:<digits, leading + kept>', kind: 'call' }` or `null`.
 
 - `contactLink(network, handle)` → `{ href, kind: 'message' | 'call' }` or `null`. Rules in order:
   - `http(s)://` URL that parses → as-is. Bare web address (`facebook.com/x`) → `https://` + it.

@@ -6,10 +6,10 @@ Bookings in IndexedDB through Dexie. Settings in `localStorage`. Backup and rest
 
 - `src/db/db.ts`: database `manibook`, version 1, table `bookings` indexed `'id, start'`.
 - `src/db/bookings.ts`:
-  - `validateBookingInput`: errors `Enter a name`, `Pick a date`, `Pick a time`.
-  - `createBooking`: id from `crypto.randomUUID()`, trims every text field, sets `createdAt` = `updatedAt`.
+  - `validateBookingInput`: errors `Enter a name`, `Check the phone number` (non-empty phone failing `isValidPhone`), `Pick a date`, `Pick a time`.
+  - `createBooking`: id from `crypto.randomUUID()`, trims every text field, normalizes phone/services/otherService (`normalizePhoneAndServices`), sets `createdAt` = `updatedAt`.
   - `updateBooking`: read + put inside one `db.transaction('rw', ...)`, keeps `createdAt`, throws `Booking not found`.
-  - `deleteBooking`, `getBooking`, `listBookings` (ordered by `start`).
+  - `deleteBooking`, `getBooking`, `listBookings` (ordered by `start`). Reads pass through `withBookingDefaults`, so records saved before 2026-12-13 (no `phone`/`services`/`otherService`) come back with `''`/`[]`/`''`. No Dexie version bump: the new fields are not indexed.
 - `src/db/backup.ts`:
   - `exportBackup`: `{ app: 'manibook', version: 1, exportedAt, bookings }`, pretty JSON. Bookings only, never settings or the API key.
   - `parseBackup`: throws `BackupError('not-json')` or `BackupError('not-backup')`. Cleans each record with `sanitizeBooking`; bad records count as `skipped`.
@@ -22,12 +22,17 @@ Bookings in IndexedDB through Dexie. Settings in `localStorage`. Backup and rest
 - `start` is local wall-clock time `YYYY-MM-DDTHH:mm` with no zone. Build it with `toStart`, split it with `splitStart` (`src/lib/datetime.ts`).
 - `createdAt` and `updatedAt` are ISO UTC strings.
 - `network` is a `NetworkId` from `src/lib/networks.ts`.
+- `phone`: optional, trimmed. Valid when 8–15 digits and only digits, spaces and `+ - . ( )` (`isValidPhone`, `src/lib/contact.ts`).
+- `services`: `ServiceId[]` from `src/lib/services.ts` — `natural` (Tay thật), `extensions` (Tay úp), `pedicure` (Chân), `lashLift` (Uốn mi), `lashExtensions` (Nối mi), `other` (Khác). Always valid ids, no duplicates, in that canonical order (`normalizeServices`).
+- `otherService`: free text for "Khác"; `''` whenever `services` lacks `'other'`.
+- `note`: free text, always available, separate from services.
 
 ## Backup validation (`sanitizeBooking`)
 
 - `id` must match `/^[A-Za-z0-9_-]{1,64}$/` and is stored as-is. App ids are UUIDs, which match.
 - `name` non-empty, `start` must split into a valid date and time.
-- Unknown `network` → `'other'`. Missing `handle`/`note` → `''`. Bad timestamps → import time.
+- Unknown `network` → `'other'`. Missing `handle`/`note`/`phone` → `''` (phone is trimmed, not validated). `services` through `normalizeServices` (non-array → `[]`); `otherService` cleared without `'other'`. Bad timestamps → import time.
+- The backup marker stays `app: 'manibook'`, `version: 1`, so old and new files restore both ways. Download name: `bea-backup-YYYY-MM-DD.json`.
 
 ## Extending
 
