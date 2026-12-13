@@ -1,6 +1,13 @@
+import { useEffect, useRef } from 'react'
 import type { BookingValidationErrors } from '../db/bookings'
 import { useLanguage, useT } from '../i18n/useT'
 import { NETWORKS, type NetworkId, networkLabel } from '../lib/networks'
+import {
+  SERVICE_IDS,
+  type ServiceId,
+  normalizeServices,
+  serviceLabel,
+} from '../lib/services'
 import type { BookingInput } from '../lib/types'
 
 export interface BookingFormProps {
@@ -20,20 +27,50 @@ export function BookingForm({
 }: BookingFormProps) {
   const t = useT()
   const lang = useLanguage()
+  const otherInputRef = useRef<HTMLInputElement>(null)
+  const shouldFocusOtherRef = useRef(false)
+  const hasOther = value.services.includes('other')
+
+  useEffect(() => {
+    if (hasOther && shouldFocusOtherRef.current) {
+      shouldFocusOtherRef.current = false
+      otherInputRef.current?.focus()
+    } else if (!hasOther) {
+      shouldFocusOtherRef.current = false
+    }
+  }, [hasOther])
 
   const set = <K extends keyof BookingInput>(key: K, val: BookingInput[K]) => {
     onChange({ ...value, [key]: val })
   }
 
-  const filledClass =
-    fillRound % 2 === 0
-      ? 'field field-filled field-filled-a'
-      : 'field field-filled field-filled-b'
+  const toggleService = (id: ServiceId) => {
+    const isSelected = value.services.includes(id)
+    if (isSelected) {
+      set(
+        'services',
+        normalizeServices(value.services.filter((s) => s !== id)),
+      )
+    } else {
+      if (id === 'other') {
+        shouldFocusOtherRef.current = true
+      }
+      set('services', normalizeServices([...value.services, id]))
+    }
+  }
 
-  const fieldProps = (key: keyof BookingInput) =>
+  const filledSuffix =
+    fillRound % 2 === 0
+      ? 'field-filled field-filled-a'
+      : 'field-filled field-filled-b'
+
+  const fieldProps = (key: keyof BookingInput, baseClass = 'field') =>
     filled?.has(key)
-      ? { className: filledClass, 'data-ai-filled': 'true' as const }
-      : { className: 'field' }
+      ? {
+          className: `${baseClass} ${filledSuffix}`,
+          'data-ai-filled': 'true' as const,
+        }
+      : { className: baseClass }
 
   return (
     <div className="card form-fields">
@@ -47,6 +84,19 @@ export function BookingForm({
           autoComplete="name"
         />
         {errors.name && <p className="field-error">{t.errName}</p>}
+      </div>
+
+      <div {...fieldProps('phone')}>
+        <label htmlFor="booking-phone">{t.phone}</label>
+        <input
+          id="booking-phone"
+          type="tel"
+          inputMode="tel"
+          autoComplete="tel"
+          value={value.phone}
+          onChange={(e) => set('phone', e.target.value)}
+        />
+        {errors.phone && <p className="field-error">{t.errPhone}</p>}
       </div>
 
       <div {...fieldProps('network')}>
@@ -99,6 +149,39 @@ export function BookingForm({
           {errors.time && <p className="field-error">{t.errTime}</p>}
         </div>
       </div>
+
+      <fieldset {...fieldProps('services', 'field service-fieldset')}>
+        <legend>{t.services}</legend>
+        <div className="service-chips">
+          {SERVICE_IDS.map((id) => {
+            const pressed = value.services.includes(id)
+            return (
+              <button
+                key={id}
+                type="button"
+                className="service-chip"
+                aria-pressed={pressed}
+                onClick={() => toggleService(id)}
+              >
+                {serviceLabel(id, lang)}
+              </button>
+            )
+          })}
+        </div>
+      </fieldset>
+
+      {hasOther && (
+        <div {...fieldProps('otherService')}>
+          <label htmlFor="booking-other-service">{t.otherService}</label>
+          <input
+            ref={otherInputRef}
+            id="booking-other-service"
+            type="text"
+            value={value.otherService}
+            onChange={(e) => set('otherService', e.target.value)}
+          />
+        </div>
+      )}
 
       <div {...fieldProps('note')}>
         <label htmlFor="booking-note">{t.note}</label>

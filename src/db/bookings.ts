@@ -1,9 +1,12 @@
+import { isValidPhone } from '../lib/contact'
 import { isValidDate, isValidTime, toStart } from '../lib/datetime'
+import { normalizeServices } from '../lib/services'
 import type { Booking, BookingInput } from '../lib/types'
 import { db } from './db'
 
 export interface BookingValidationErrors {
   name?: string
+  phone?: string
   date?: string
   time?: string
 }
@@ -12,11 +15,41 @@ export type ValidationResult =
   | { ok: true }
   | { ok: false; errors: BookingValidationErrors }
 
+function normalizePhoneAndServices(
+  phone: unknown,
+  services: unknown,
+  otherService: unknown,
+) {
+  const normalizedServices = normalizeServices(services)
+  return {
+    phone: typeof phone === 'string' ? phone.trim() : '',
+    services: normalizedServices,
+    otherService:
+      normalizedServices.includes('other') && typeof otherService === 'string'
+        ? otherService.trim()
+        : '',
+  }
+}
+
+function withBookingDefaults(record: Booking): Booking {
+  return {
+    ...record,
+    ...normalizePhoneAndServices(
+      record.phone,
+      record.services,
+      record.otherService,
+    ),
+  }
+}
+
 export function validateBookingInput(input: BookingInput): ValidationResult {
   const errors: BookingValidationErrors = {}
 
   if (input.name.trim() === '') {
     errors.name = 'Enter a name'
+  }
+  if (input.phone.trim() !== '' && !isValidPhone(input.phone)) {
+    errors.phone = 'Check the phone number'
   }
   if (!isValidDate(input.date)) {
     errors.date = 'Pick a date'
@@ -44,6 +77,11 @@ export async function createBooking(
   const booking: Booking = {
     id: crypto.randomUUID(),
     name: input.name.trim(),
+    ...normalizePhoneAndServices(
+      input.phone,
+      input.services,
+      input.otherService,
+    ),
     network: input.network,
     handle: input.handle.trim(),
     start: toStart(input.date.trim(), input.time.trim()),
@@ -75,6 +113,11 @@ export async function updateBooking(
     const updated: Booking = {
       id: existing.id,
       name: input.name.trim(),
+      ...normalizePhoneAndServices(
+        input.phone,
+        input.services,
+        input.otherService,
+      ),
       network: input.network,
       handle: input.handle.trim(),
       start: toStart(input.date.trim(), input.time.trim()),
@@ -93,9 +136,11 @@ export async function deleteBooking(id: string): Promise<void> {
 }
 
 export async function getBooking(id: string): Promise<Booking | undefined> {
-  return db.bookings.get(id)
+  const found = await db.bookings.get(id)
+  return found ? withBookingDefaults(found) : undefined
 }
 
 export async function listBookings(): Promise<Booking[]> {
-  return db.bookings.orderBy('start').toArray()
+  const rows = await db.bookings.orderBy('start').toArray()
+  return rows.map(withBookingDefaults)
 }

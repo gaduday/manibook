@@ -1,14 +1,15 @@
 :root {
-  --bg: #f2f2f7;
-  --surface: #ffffff;
-  --surface-subtle: #e9e9ef;
-  --surface-pressed: #dcdce4;
-  --text: #1c1c1e;
-  --text-muted: #6c6c70;
-  --border: #d8d8de;
-  --accent: #d6336c;
-  --accent-pressed: #b82459;
-  --accent-tint: rgba(214, 51, 108, 0.16);
+  --bg: #F7EDEC;
+  --surface: #FFFCFB;
+  --surface-subtle: #EFE2E0;
+  --surface-pressed: #E5D4D1;
+  --text: #1A1414;
+  --text-muted: #7D6B69;
+  --border: #E4D2CF;
+  --accent: #1A1414;
+  --accent-pressed: #3A2E2D;
+  --accent-tint: rgba(190, 130, 120, 0.28);
+  --on-accent: #FFFFFF;
   --danger: #d92d20;
   --danger-tint: rgba(217, 45, 32, 0.1);
   --thumb-badge-bg: rgba(28, 28, 30, 0.82);
@@ -18,16 +19,17 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --bg: #000000;
-    --surface: #1c1c1e;
-    --surface-subtle: #2c2c2e;
-    --surface-pressed: #3a3a3c;
-    --text: #f2f2f7;
-    --text-muted: #98989f;
-    --border: #38383a;
-    --accent: #e64980;
-    --accent-pressed: #d6336c;
-    --accent-tint: rgba(230, 73, 128, 0.22);
+    --bg: #120E0E;
+    --surface: #1F1919;
+    --surface-subtle: #2B2323;
+    --surface-pressed: #372D2D;
+    --text: #F7EDEC;
+    --text-muted: #AA9B9A;
+    --border: #3B3030;
+    --accent: #F7EDEC;
+    --accent-pressed: #E2D3D1;
+    --accent-tint: rgba(247, 237, 236, 0.18);
+    --on-accent: #1A1414;
     --danger: #ff5a52;
     --danger-tint: rgba(255, 90, 82, 0.16);
     --thumb-badge-bg: rgba(58, 58, 60, 0.92);
@@ -35,16 +37,17 @@
 }
 
 :root[data-theme='dark'] {
-  --bg: #000000;
-  --surface: #1c1c1e;
-  --surface-subtle: #2c2c2e;
-  --surface-pressed: #3a3a3c;
-  --text: #f2f2f7;
-  --text-muted: #98989f;
-  --border: #38383a;
-  --accent: #e64980;
-  --accent-pressed: #d6336c;
-  --accent-tint: rgba(230, 73, 128, 0.22);
+  --bg: #120E0E;
+  --surface: #1F1919;
+  --surface-subtle: #2B2323;
+  --surface-pressed: #372D2D;
+  --text: #F7EDEC;
+  --text-muted: #AA9B9A;
+  --border: #3B3030;
+  --accent: #F7EDEC;
+  --accent-pressed: #E2D3D1;
+  --accent-tint: rgba(247, 237, 236, 0.18);
+  --on-accent: #1A1414;
   --danger: #ff5a52;
   --danger-tint: rgba(255, 90, 82, 0.16);
   --thumb-badge-bg: rgba(58, 58, 60, 0.92);
@@ -131,9 +134,10 @@ body {
 
 .app-title {
   margin: 0;
-  font-size: 24px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-family: Didot, 'Bodoni 72', serif;
+  font-size: 28px;
+  font-weight: 400;
+  letter-spacing: 0.01em;
 }
 
 .top-title {
@@ -168,6 +172,12 @@ body {
 .nav-link:active {
   background: var(--accent-tint);
   transform: scale(0.98);
+}
+
+.nav-back svg {
+  width: 26px;
+  height: 26px;
+  display: block;
 }
 
 .content {
@@ -227,6 +237,7 @@ body {
 
 .search-input,
 input[type='text'],
+input[type='tel'],
 input[type='password'],
 input[type='date'],
 input[type='time'],
@@ -366,10 +377,10 @@ textarea {
   padding: 0 20px;
   border-radius: 999px;
   background: var(--accent);
-  color: #ffffff;
+  color: var(--on-accent);
   font-weight: 600;
   text-decoration: none;
-  box-shadow: 0 4px 14px rgba(214, 51, 108, 0.35);
+  box-shadow: 0 4px 14px rgba(26, 20, 20, 0.22);
   transition: transform 80ms ease, background-color 80ms ease;
 }
 
@@ -401,10 +412,61 @@ textarea {
   min-width: 0;
 }
 
-.field label {
+.field label,
+.service-fieldset legend {
   font-size: 14px;
   font-weight: 500;
   color: var(--text-muted);
+}
+
+.service-fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.service-fieldset legend {
+  padding: 0;
+  margin-bottom: 6px;
+}
+
+.service-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.service-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: transform 80ms ease, background-color 80ms ease, border-color 80ms ease;
+}
+
+.service-chip:active {
+  background: var(--surface-pressed);
+  transform: scale(0.98);
+}
+
+.service-chip[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+.service-chip[aria-pressed='true']:active {
+  background: var(--accent-pressed);
+  border-color: var(--accent-pressed);
 }
 
 @keyframes field-highlight-a {
@@ -506,7 +568,7 @@ textarea {
 
 .btn-primary {
   background: var(--accent);
-  color: #ffffff;
+  color: var(--on-accent);
 }
 
 .btn-primary:active:not(:disabled) {
@@ -558,11 +620,12 @@ button:disabled {
 
 .quick-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
 }
 
 .quick-actions > * {
-  flex: 1 1 0;
+  flex: 1 1 110px;
   min-width: 0;
 }
 
@@ -682,6 +745,7 @@ button:disabled {
 
   .nav-link,
   .seg-btn,
+  .service-chip,
   .booking-row,
   .fab,
   .btn-primary,
@@ -693,6 +757,7 @@ button:disabled {
 
   .nav-link:active,
   .seg-btn:active,
+  .service-chip:active,
   .booking-row:active,
   .fab:active,
   .btn-primary:active:not(:disabled),

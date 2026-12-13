@@ -1,5 +1,6 @@
 import { isValidDate, isValidTime, splitStart } from '../lib/datetime'
 import { isNetworkId } from '../lib/networks'
+import { normalizeServices } from '../lib/services'
 import type { Booking } from '../lib/types'
 import { listBookings } from './bookings'
 import { db } from './db'
@@ -54,12 +55,21 @@ function sanitizeBooking(raw: unknown, nowIso: string): Booking | null {
   const { date, time } = splitStart(obj.start)
   if (!isValidDate(date) || !isValidTime(time)) return null
 
+  const services = normalizeServices(obj.services)
+  const otherService =
+    services.includes('other') && typeof obj.otherService === 'string'
+      ? obj.otherService.trim()
+      : ''
+
   return {
     id: obj.id,
     name: obj.name.trim(),
+    phone: typeof obj.phone === 'string' ? obj.phone.trim() : '',
     network: isNetworkId(obj.network) ? obj.network : 'other',
     handle: typeof obj.handle === 'string' ? obj.handle.trim() : '',
     start: `${date}T${time}`,
+    services,
+    otherService,
     note: typeof obj.note === 'string' ? obj.note.trim() : '',
     createdAt: parseIsoOrFallback(obj.createdAt, nowIso),
     updatedAt: parseIsoOrFallback(obj.updatedAt, nowIso),
@@ -84,7 +94,7 @@ export function parseBackup(
     (parsed as Record<string, unknown>).app !== 'manibook' ||
     !Array.isArray((parsed as Record<string, unknown>).bookings)
   ) {
-    throw new BackupError('not-backup', 'This file is not a Manibook backup.')
+    throw new BackupError('not-backup', 'This file is not a Béa backup.')
   }
 
   const nowIso = now.toISOString()

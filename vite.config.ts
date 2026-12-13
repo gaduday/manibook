@@ -9,11 +9,11 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       manifest: {
-        name: 'Manibook',
-        short_name: 'Manibook',
-        description: 'Nail bookings',
-        theme_color: '#D6336C',
-        background_color: '#ffffff',
+        name: 'Béa',
+        short_name: 'Béa',
+        description: 'Nail and lash bookings',
+        theme_color: '#F7EDEC',
+        background_color: '#F7EDEC',
         display: 'standalone',
         start_url: '/manibook/',
         scope: '/manibook/',

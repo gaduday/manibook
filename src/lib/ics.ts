@@ -2,6 +2,7 @@ import { type Lang, STRINGS } from '../i18n/strings'
 import { splitStart } from './datetime'
 import { networkLabel } from './networks'
 import { normalizeText } from './search'
+import { serviceSummary } from './services'
 import type { Booking } from './types'
 
 const encoder = new TextEncoder()
@@ -71,7 +72,17 @@ export function buildIcs(
 ): string {
   const net = networkLabel(booking.network, lang)
   const headerLine = booking.handle ? `${net}: ${booking.handle}` : net
-  const rawDescription = booking.note ? `${headerLine}\n${booking.note}` : headerLine
+  const phoneLine = booking.phone
+    ? `${STRINGS[lang].icsPhone}: ${booking.phone}`
+    : ''
+  const servicesLine = serviceSummary(
+    booking.services,
+    booking.otherService,
+    lang,
+  )
+  const rawDescription = [headerLine, phoneLine, servicesLine, booking.note]
+    .filter((line) => line !== '')
+    .join('\n')
 
   const lines = [
     'BEGIN:VCALENDAR',

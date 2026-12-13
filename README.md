@@ -1,6 +1,6 @@
-# Manibook
+# Béa
 
-A private nail booking web app designed to live on your iPhone Home Screen. Keep track of client appointments (name, social network, username, date, time, and notes), import booking details from chat screenshots or pasted messages with DeepSeek, export appointments to iPhone Calendar (`.ics` with a 1-hour reminder), and back up or restore your bookings as a JSON file.
+A private nail and lash booking web app designed to live on your iPhone Home Screen. Keep track of client appointments (name, phone number, social network, username, date, time, services, and notes), import booking details from chat screenshots or pasted messages with DeepSeek, export appointments to iPhone Calendar (`.ics` with a 1-hour reminder), and back up or restore your bookings as a JSON file.
 
 Bookings are stored only on your phone in IndexedDB — there is no backend server or cloud account. When you use **Fill with AI**, the screenshots and chat text you add are sent to DeepSeek to read them.
 
@@ -9,12 +9,14 @@ Bookings are stored only on your phone in IndexedDB — there is no backend serv
 1. Open `https://gaduday.github.io/manibook/` in **Safari**.
 2. Tap the **Share** button at the bottom of the screen.
 3. Tap **Add to Home Screen**, then **Add**.
-4. Open **Manibook** from your Home Screen.
+4. Open **Béa** from your Home Screen.
+
+> Note: iOS caches the Home Screen icon when you add it. If you previously installed an older version, remove it from your Home Screen and add it again to get the new Béa icon (your bookings stay saved in Safari's storage; download a backup first to be safe).
 
 ## Set up your DeepSeek API key
 
 1. Go to [platform.deepseek.com](https://platform.deepseek.com/api_keys) → **API keys**, create a key, and top up a few dollars of credit.
-2. In Manibook, tap **Settings**.
+2. In Béa, tap **Settings**.
 3. Paste your key into **DeepSeek API key** and tap **Save key**. Your key is stored only on this phone and is never included in backup files.
 
 Each AI import costs about 0.1¢.
@@ -34,5 +36,5 @@ npm install        # install dependencies
 npm run dev        # start local dev server
 npm test           # run unit and component tests (vitest)
 npm run check      # lint (oxlint), typecheck (tsc -b), and production build
-npm run icons      # regenerate PWA icons from public/icon.svg
+npm run icons      # regenerate PWA icons from assets/bea-icon.png (move outputs from assets/ to public/)
 ```

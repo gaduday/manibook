@@ -9,6 +9,21 @@ const BARE_URL_RE = /^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+\/\S*$/i
 const PHONE_CHARS_RE = /^[\d\s+\-.()]+$/
 const USERNAME_RE = /^[A-Za-z0-9._-]{1,64}$/
 
+export function isValidPhone(value: string): boolean {
+  const trimmed = value.trim()
+  if (!trimmed || !PHONE_CHARS_RE.test(trimmed)) return false
+  const rawDigits = trimmed.replace(/\D/g, '')
+  return rawDigits.length >= 8 && rawDigits.length <= 15
+}
+
+export function phoneLink(phone: string): ContactLink | null {
+  const trimmed = phone.trim()
+  if (!isValidPhone(trimmed)) return null
+  const rawDigits = trimmed.replace(/\D/g, '')
+  const digits = trimmed.startsWith('+') ? `+${rawDigits}` : rawDigits
+  return { href: `tel:${digits}`, kind: 'call' }
+}
+
 export function contactLink(
   network: NetworkId,
   handle: string,
@@ -37,22 +52,20 @@ export function contactLink(
     }
   }
 
-  if (PHONE_CHARS_RE.test(trimmed)) {
+  if (isValidPhone(trimmed)) {
     const rawDigits = trimmed.replace(/\D/g, '')
-    if (rawDigits.length >= 8 && rawDigits.length <= 15) {
-      const digits = trimmed.startsWith('+') ? `+${rawDigits}` : rawDigits
-      switch (network) {
-        case 'phone':
-          return { href: `tel:${digits}`, kind: 'call' }
-        case 'sms':
-          return { href: `sms:${digits}`, kind: 'message' }
-        case 'zalo':
-          return { href: `https://zalo.me/${rawDigits}`, kind: 'message' }
-        case 'whatsapp':
-          return { href: `https://wa.me/${rawDigits}`, kind: 'message' }
-        default:
-          return { href: `tel:${digits}`, kind: 'call' }
-      }
+    const digits = trimmed.startsWith('+') ? `+${rawDigits}` : rawDigits
+    switch (network) {
+      case 'phone':
+        return { href: `tel:${digits}`, kind: 'call' }
+      case 'sms':
+        return { href: `sms:${digits}`, kind: 'message' }
+      case 'zalo':
+        return { href: `https://zalo.me/${rawDigits}`, kind: 'message' }
+      case 'whatsapp':
+        return { href: `https://wa.me/${rawDigits}`, kind: 'message' }
+      default:
+        return { href: `tel:${digits}`, kind: 'call' }
     }
   }
 

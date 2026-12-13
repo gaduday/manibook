@@ -10,6 +10,7 @@ import {
 import { groupBookings } from '../lib/group'
 import { networkLabel } from '../lib/networks'
 import { matchesQuery } from '../lib/search'
+import { serviceSummary } from '../lib/services'
 import type { Booking } from '../lib/types'
 
 export function BookingList() {
@@ -71,7 +72,7 @@ export function BookingList() {
   return (
     <div className="page page-list">
       <header className="top-bar">
-        <h1 className="app-title">Manibook</h1>
+        <h1 className="app-title">{t.appName}</h1>
         <a href="#/settings" className="nav-link">
           {t.settings}
         </a>
@@ -136,10 +137,17 @@ export function BookingList() {
               {group.bookings.map((booking) => {
                 const { time } = splitStart(booking.start)
                 const netLabel = networkLabel(booking.network, lang)
-                const meta = booking.handle
-                  ? `${netLabel} · ${booking.handle}`
-                  : netLabel
-                const firstNoteLine = booking.note.split(/\r?\n/)[0]?.trim()
+                const contact = booking.handle || booking.phone
+                const meta = contact ? `${netLabel} · ${contact}` : netLabel
+                const summary = serviceSummary(
+                  booking.services,
+                  booking.otherService,
+                  lang,
+                )
+                const firstNoteLine = booking.note.split(/\r?\n/)[0]?.trim() ?? ''
+                const details = [summary, firstNoteLine]
+                  .filter(Boolean)
+                  .join(' · ')
 
                 return (
                   <li key={booking.id} className="booking-list-item">
@@ -153,8 +161,8 @@ export function BookingList() {
                       <span className="booking-main">
                         <span className="booking-name">{booking.name}</span>
                         <span className="booking-meta">{meta}</span>
-                        {firstNoteLine && (
-                          <span className="booking-note">{firstNoteLine}</span>
+                        {details && (
+                          <span className="booking-note">{details}</span>
                         )}
                       </span>
                     </a>

@@ -1,10 +1,10 @@
 import { useState } from 'react'
+import { BackButton } from '../components/BackButton'
 import { exportBackup, importBackup, parseBackup } from '../db/backup'
 import { LANGS, type Lang } from '../i18n/strings'
 import { useLanguage, useT, useTheme } from '../i18n/useT'
 import { toLocalDateString } from '../lib/datetime'
 import { deliverFile } from '../lib/files'
-import { navigate } from '../lib/router'
 import {
   type Theme,
   getLastBackupAt,
@@ -77,7 +77,7 @@ export function Settings() {
     const json = await exportBackup(now)
     const file = new File(
       [json],
-      `manibook-backup-${toLocalDateString(now)}.json`,
+      `bea-backup-${toLocalDateString(now)}.json`,
       { type: 'application/json' },
     )
     const outcome = await deliverFile(file)
@@ -126,13 +126,7 @@ export function Settings() {
   return (
     <div className="page">
       <header className="top-bar">
-        <button
-          type="button"
-          className="nav-link"
-          onClick={() => navigate('#/')}
-        >
-          {t.back}
-        </button>
+        <BackButton />
         <h1 className="top-title">{t.settings}</h1>
         <span className="top-spacer" aria-hidden="true" />
       </header>

@@ -1,8 +1,8 @@
 import type { Lang } from '../i18n/strings'
 import type { Theme } from '../settings'
 
-const LIGHT_COLOR = '#f2f2f7'
-const DARK_COLOR = '#000000'
+const LIGHT_COLOR = '#f7edec'
+const DARK_COLOR = '#120e0e'
 
 export function applyTheme(theme: Theme): void {
   const root = document.documentElement

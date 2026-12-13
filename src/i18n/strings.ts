@@ -1,5 +1,6 @@
 import type { ExtractErrorKind } from '../ai/extract'
 import type { NetworkId } from '../lib/networks'
+import type { ServiceId } from '../lib/services'
 
 export type Lang = 'en' | 'vi'
 
@@ -13,6 +14,7 @@ export function isLang(x: unknown): x is Lang {
 }
 
 export interface Strings {
+  appName: string
   settings: string
   upcoming: string
   past: string
@@ -42,14 +44,19 @@ export interface Strings {
   call: string
   filled: (n: number) => string
   name: string
+  phone: string
   network: string
   handle: string
   date: string
   time: string
+  services: string
+  otherService: string
   note: string
   errName: string
+  errPhone: string
   errDate: string
   errTime: string
+  serviceLabels: Record<ServiceId, string>
   networks: Record<NetworkId, string>
   aiTitle: string
   addScreenshots: string
@@ -81,12 +88,14 @@ export interface Strings {
   restoreConfirm: (n: number) => string
   restoreResult: (added: number, updated: number, skipped: number) => string
   notBackup: string
+  icsPhone: string
   reminder: string
   locale: string
 }
 
 export const STRINGS: Record<Lang, Strings> = {
   en: {
+    appName: 'Béa',
     settings: 'Settings',
     upcoming: 'Upcoming',
     past: 'Past',
@@ -122,14 +131,26 @@ export const STRINGS: Record<Lang, Strings> = {
           ? 'Filled 1 field. Check it, then tap Save.'
           : `Filled ${n} fields. Check them, then tap Save.`,
     name: 'Name',
+    phone: 'Phone number',
     network: 'Network',
     handle: 'Username or link',
     date: 'Date',
     time: 'Time',
+    services: 'Services',
+    otherService: 'Other service',
     note: 'Note',
     errName: 'Enter a name',
+    errPhone: 'Check the phone number',
     errDate: 'Pick a date',
     errTime: 'Pick a time',
+    serviceLabels: {
+      natural: 'Natural nails',
+      extensions: 'Nail extensions',
+      pedicure: 'Pedicure',
+      lashLift: 'Lash lift',
+      lashExtensions: 'Lash extensions',
+      other: 'Other',
+    },
     networks: {
       facebook: 'Facebook',
       instagram: 'Instagram',
@@ -184,11 +205,13 @@ export const STRINGS: Record<Lang, Strings> = {
     restoreConfirm: (n) =>
       `Restore ${n} bookings from this backup? Bookings with the same ID will be replaced.`,
     restoreResult: (a, u, s) => `Added ${a}, updated ${u}, skipped ${s}`,
-    notBackup: 'This file is not a Manibook backup.',
+    notBackup: 'This file is not a Béa backup.',
+    icsPhone: 'Phone',
     reminder: 'Reminder',
     locale: 'en-US',
   },
   vi: {
+    appName: 'Béa',
     settings: 'Cài đặt',
     upcoming: 'Sắp tới',
     past: 'Đã qua',
@@ -222,14 +245,26 @@ export const STRINGS: Record<Lang, Strings> = {
         ? 'AI không tìm thấy thông tin để điền. Hãy điền bằng tay.'
         : `Đã điền ${n} mục. Hãy kiểm tra rồi bấm Lưu.`,
     name: 'Tên khách',
+    phone: 'Số điện thoại',
     network: 'Mạng xã hội',
     handle: 'Tên tài khoản hoặc link',
     date: 'Ngày',
     time: 'Giờ',
+    services: 'Dịch vụ',
+    otherService: 'Dịch vụ khác',
     note: 'Ghi chú',
     errName: 'Nhập tên khách',
+    errPhone: 'Kiểm tra lại số điện thoại',
     errDate: 'Chọn ngày',
     errTime: 'Chọn giờ',
+    serviceLabels: {
+      natural: 'Tay thật',
+      extensions: 'Tay úp',
+      pedicure: 'Chân',
+      lashLift: 'Uốn mi',
+      lashExtensions: 'Nối mi',
+      other: 'Khác',
+    },
     networks: {
       facebook: 'Facebook',
       instagram: 'Instagram',
@@ -284,7 +319,8 @@ export const STRINGS: Record<Lang, Strings> = {
     restoreConfirm: (n) =>
       `Khôi phục ${n} lịch hẹn từ bản sao lưu này? Lịch hẹn trùng ID sẽ bị thay thế.`,
     restoreResult: (a, u, s) => `Đã thêm ${a}, cập nhật ${u}, bỏ qua ${s}`,
-    notBackup: 'Tệp này không phải bản sao lưu Manibook.',
+    notBackup: 'Tệp này không phải bản sao lưu Béa.',
+    icsPhone: 'SĐT',
     reminder: 'Nhắc lịch',
     locale: 'vi-VN',
   },

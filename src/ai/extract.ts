@@ -1,6 +1,8 @@
 import { type Lang, STRINGS } from '../i18n/strings'
+import { isValidPhone } from '../lib/contact'
 import { isValidDate, isValidTime, toLocalDateString } from '../lib/datetime'
 import { NETWORKS, isNetworkId } from '../lib/networks'
+import { normalizeServices } from '../lib/services'
 import type { BookingInput } from '../lib/types'
 import type { ImageInput } from './image'
 
@@ -10,16 +12,19 @@ export const REQUEST_TIMEOUT_MS = 90_000
 
 const NETWORK_ID_LIST = NETWORKS.map((n) => n.id).join(', ')
 
-export const EXTRACT_SYSTEM_PROMPT = `You read screenshots and pasted text of a chat between a nail salon and a client, and extract one appointment booking.
-Return only a JSON object with exactly these keys: name, network, handle, date, time, note. All values are strings.
+export const EXTRACT_SYSTEM_PROMPT = `You read screenshots and pasted text of a chat between a nail and lash salon and a client, and extract one appointment booking.
+Return only a JSON object with exactly these keys: name, network, handle, phone, date, time, services, otherService, note. services is an array of strings; all other values are strings.
 - name: the client's name as shown in the chat (profile name or how they sign). Never the salon's name.
 - network: where the chat happened. Must be one of: ${NETWORK_ID_LIST}. Judge from the app's look in the screenshot (Messenger = facebook, Instagram, Threads, TikTok, Zalo, WhatsApp, iMessage or SMS = sms, a call log = phone) or from the text. Use "other" if unsure.
 - handle: the client's username, profile link, or phone number if visible, else "".
+- phone: the client's phone number if visible, else "" (a Zalo, WhatsApp, or SMS phone may also be the handle).
 - date: the appointment date as YYYY-MM-DD, else "". Resolve words like "tomorrow" or "Saturday" from the date the message was sent when the screenshot shows it, otherwise from today's date given below. Do not pick a past date unless the chat clearly says so.
 - time: the appointment start time as 24-hour HH:mm, else "".
-- note: a short note with the services and details the client asked for (for example shape, length, color, design, removal, number of people), in the chat's language. "" if none.
+- services: an array of ids from natural (manicure on natural nails, "tay thật", "làm tay"), extensions ("tay úp", "úp móng", nail tips or extensions), pedicure ("chân", "móng chân"), lashLift ("uốn mi"), lashExtensions ("nối mi"), other (any other service); [] if unknown.
+- otherService: short text for a service not in the list, else "".
+- note: other details (color, shape, design, removal, number of people) in the chat's language. "" if none.
 If several times were discussed, use the one both sides agreed on last.
-Example JSON: {"name":"Lan","network":"instagram","handle":"@lan.nails","date":"2026-12-20","time":"14:30","note":"Gel, almond shape"}`
+Example JSON: {"name":"Lan","network":"instagram","handle":"@lan.nails","phone":"0912 345 678","date":"2026-12-20","time":"14:30","services":["natural","pedicure"],"otherService":"","note":"Gel, almond shape"}`
 
 export type ExtractErrorKind =
   | 'no-key'
@@ -187,15 +192,25 @@ export function parseExtractResponse(body: unknown): BookingInput {
   const trimString = (v: unknown): string =>
     typeof v === 'string' ? v.trim() : ''
 
+  const rawPhone = trimString(obj.phone)
   const rawDate = trimString(obj.date)
   const rawTime = trimString(obj.time)
+  const rawOtherService = trimString(obj.otherService)
+  const baseServices = normalizeServices(obj.services)
+  const services =
+    rawOtherService !== '' && !baseServices.includes('other')
+      ? normalizeServices([...baseServices, 'other'])
+      : baseServices
 
   return {
     name: trimString(obj.name),
+    phone: isValidPhone(rawPhone) ? rawPhone : '',
     network: isNetworkId(obj.network) ? obj.network : 'other',
     handle: trimString(obj.handle),
     date: isValidDate(rawDate) ? rawDate : '',
     time: isValidTime(rawTime) ? rawTime : '',
+    services,
+    otherService: services.includes('other') ? rawOtherService : '',
     note: trimString(obj.note),
   }
 }

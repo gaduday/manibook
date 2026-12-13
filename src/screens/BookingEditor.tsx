@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { extractBooking } from '../ai/extract'
 import { prepareImage } from '../ai/image'
 import { AiImportPanel } from '../components/AiImportPanel'
+import { BackButton } from '../components/BackButton'
 import { BookingForm } from '../components/BookingForm'
 import {
   type BookingValidationErrors,
@@ -13,7 +14,7 @@ import {
 } from '../db/bookings'
 import type { Lang } from '../i18n/strings'
 import { useLanguage, useT } from '../i18n/useT'
-import { contactLink } from '../lib/contact'
+import { contactLink, phoneLink } from '../lib/contact'
 import { splitStart } from '../lib/datetime'
 import { downloadFile } from '../lib/files'
 import { buildIcs, icsFileName } from '../lib/ics'
@@ -23,19 +24,25 @@ import type { Booking, BookingInput } from '../lib/types'
 
 const EMPTY_FORM: BookingInput = {
   name: '',
+  phone: '',
   network: 'other',
   handle: '',
   date: '',
   time: '',
+  services: [],
+  otherService: '',
   note: '',
 }
 
 const BOOKING_FIELDS: ReadonlyArray<keyof BookingInput> = [
   'name',
+  'phone',
   'network',
   'handle',
   'date',
   'time',
+  'services',
+  'otherService',
   'note',
 ]
 
@@ -101,10 +108,13 @@ export function BookingEditor({
         const { date, time } = splitStart(found.start)
         const loadedForm: BookingInput = {
           name: found.name,
+          phone: found.phone,
           network: found.network,
           handle: found.handle,
           date,
           time,
+          services: found.services,
+          otherService: found.otherService,
           note: found.note,
         }
         setLoadedBooking(found)
@@ -127,11 +137,13 @@ export function BookingEditor({
       setErrors(validation.errors)
       const firstInvalidId = validation.errors.name
         ? 'booking-name'
-        : validation.errors.date
-          ? 'booking-date'
-          : validation.errors.time
-            ? 'booking-time'
-            : null
+        : validation.errors.phone
+          ? 'booking-phone'
+          : validation.errors.date
+            ? 'booking-date'
+            : validation.errors.time
+              ? 'booking-time'
+              : null
       if (firstInvalidId) {
         const target = formRef.current?.querySelector<HTMLElement>(
           `#${firstInvalidId}`,
@@ -188,7 +200,14 @@ export function BookingEditor({
     const next = mergeDraft(current, draft)
     const changed = new Set<keyof BookingInput>()
     for (const key of BOOKING_FIELDS) {
-      if (next[key] !== current[key]) {
+      if (key === 'services') {
+        if (
+          next.services.length !== current.services.length ||
+          next.services.some((s, i) => s !== current.services[i])
+        ) {
+          changed.add(key)
+        }
+      } else if (next[key] !== current[key]) {
         changed.add(key)
       }
     }
@@ -201,21 +220,24 @@ export function BookingEditor({
     formRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
   }
 
-  const quickContact =
+  const rawContact =
     isEdit && loadedBooking
-      ? contactLink(loadedBooking.network, loadedBooking.handle)
+      ? contactLink(
+          loadedBooking.network,
+          loadedBooking.handle || loadedBooking.phone,
+        )
+      : null
+  const messageLink = rawContact?.kind === 'message' ? rawContact : null
+  const callLink =
+    isEdit && loadedBooking
+      ? (phoneLink(loadedBooking.phone) ??
+        (rawContact?.kind === 'call' ? rawContact : null))
       : null
 
   return (
     <div className="page page-editor">
       <header className="top-bar">
-        <button
-          type="button"
-          className="nav-link"
-          onClick={() => navigate('#/')}
-        >
-          {t.back}
-        </button>
+        <BackButton />
         <h1 className="top-title">{isEdit ? t.bookingTitle : t.newBooking}</h1>
         <span className="top-spacer" aria-hidden="true" />
       </header>
@@ -237,14 +259,24 @@ export function BookingEditor({
 
             {isEdit && (
               <div className="quick-actions">
-                {quickContact && (
+                {messageLink && (
                   <a
-                    href={quickContact.href}
+                    href={messageLink.href}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="btn-secondary quick-action-link"
                   >
-                    {quickContact.kind === 'call' ? t.call : t.message}
+                    {t.message}
+                  </a>
+                )}
+                {callLink && (
+                  <a
+                    href={callLink.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn-secondary quick-action-link"
+                  >
+                    {t.call}
                   </a>
                 )}
                 <button
