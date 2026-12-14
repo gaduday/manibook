@@ -1,6 +1,6 @@
 # Testing
 
-Vitest + jsdom + Testing Library. 109 tests in 25 files as of 2026-12-14 (after ai-dates). All run in a few seconds.
+Vitest + jsdom + Testing Library. 117 tests in 26 files as of 2026-12-14 (after ai-network). All run in a few seconds.
 
 ## Layout
 
@@ -14,7 +14,7 @@ Vitest + jsdom + Testing Library. 109 tests in 25 files as of 2026-12-14 (after 
 
 ## Test IDs
 
-- Test names start with an ID: `T1`–`T41` (original spec), `CR1-*` and `CR2-*` (fixes from code reviews 1 and 2), `DS-T1`–`DS-T25` (deepseek-phone-ui: DeepSeek, i18n, theme, contact links, phone UI), `BE-T1`–`BE-T23` (bea-brand: services, phone, branding, colors, back arrow), `DOM-T1` (bea-domain: root base path and README URL), `AD-T1`–`AD-T18` (ai-dates: Vietnamese day/time words, holidays, lunar calendar, phone guard, two-request flow). Example: `it('DS-T23: merges AI draft against edits made while loading')` in `src/screens/BookingEditor.test.tsx`.
+- Test names start with an ID: `T1`–`T41` (original spec), `CR1-*` and `CR2-*` (fixes from code reviews 1 and 2), `DS-T1`–`DS-T25` (deepseek-phone-ui: DeepSeek, i18n, theme, contact links, phone UI), `BE-T1`–`BE-T23` (bea-brand: services, phone, branding, colors, back arrow), `DOM-T1` (bea-domain: root base path and README URL), `AD-T1`–`AD-T19` (ai-dates: Vietnamese day/time words, date labels, holidays, lunar calendar, phone guard, two-request flow), `NW-T1`–`NW-T7` (ai-network: chat app from the screen layout, blank-reply retry). Example: `it('DS-T23: merges AI draft against edits made while loading')` in `src/screens/BookingEditor.test.tsx`.
 - New tests: use the next free ID, or a prefix naming the task.
 
 ## Running
@@ -39,6 +39,7 @@ Vitest + jsdom + Testing Library. 109 tests in 25 files as of 2026-12-14 (after 
 ## AI test set (live DeepSeek, needs a key)
 
 - `DEEPSEEK_KEY_FILE=<file outside the repo> npm run eval:ai -- --runs 2` runs the made-up chats in `scripts/eval-ai/cases.json` (pasted text, plus screenshots in `scripts/eval-ai/shots/`) through the real `extractBooking` and lists every wrong field. Options: `--only E1,S2`, `--temperature 0`, `--out result.json`.
+- Screenshots are look-alikes drawn with made-up people and no app name, in each app's layout (header order, buttons, message bar). Never commit the user's real screenshots: they show real people. Keep real ones in the scratchpad and run them with a one-off script.
 - Each case fixes "today" (`now`), so expected answers never change. Fields checked: `name`, `network`, `date`, `time`, `services`, `phone` (`""`) or `phoneDigitsEnd`.
 - Run it before and after any change to the prompt, `dateWords.ts` or `holidays.ts`; add a case for each mistake found on the phone.
 - The key is read from the file at run time only; never put it in the script, the repo, or a log.

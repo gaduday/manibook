@@ -89,3 +89,17 @@ Lessons:
 - With only today's date in the request, the AI miscounted weekdays ("tuần sau", "mốt"). The calendar plus code rules on the copied words fixed every case; which of the two did the work was not measured separately. Recorded in [[modules/ai-import]].
 - Accent-free matching traps (`sau`/`sáu`, `mung`/`mừng`, `le`/`lẽ`…) and ASCII-only `\b` noted in [[modules/ai-import]] → Traps.
 - The live test set and how to run it: [[testing]] → AI test set.
+
+## 2026-12-14 · ai-network · branch `agent/ai-network`
+
+The user asked how the AI knows the chat app when screenshots don't show its name, and sent real Messenger, Instagram, Threads, TikTok and Zalo screenshots ("these are most important"). The AI now copies the header and message bar (`screen`), and `src/ai/network.ts` decides the app. Also: the date label above a message is read in code (`resolveSentWords`), and a blank reply is retried once.
+
+- Files: new `src/ai/network.ts` (+ test); changed `src/ai/extract.ts`, `src/ai/dateWords.ts`, tests, `scripts/eval-ai/` (6 redrawn look-alike screenshots, new TikTok case).
+- Real screenshots: 5/15 → 15/15. Test set: 160/160. Tests: 117 in 26 files. `npm run check` passes.
+- Not checked on the iPhone yet.
+
+Lessons:
+
+- A layout description in the prompt did not fix app detection; having the AI copy what it sees and deciding in code did — same pattern as dates. Recorded in [[modules/ai-import]] → Traps.
+- The first test screenshots wrote the app's name in the header, which made app detection look solved. Look-alikes must not show the app name ([[testing]] → AI test set).
+- The AI misread a drawn camera icon as "+": header-text rules go before icon rules.
