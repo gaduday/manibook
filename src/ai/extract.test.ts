@@ -8,7 +8,12 @@ import {
   buildExtractRequest,
   extractBooking,
   extractErrorMessage,
+  finishDraft,
   parseExtractResponse,
+  phoneAppearsIn,
+  readExtractReply,
+  referenceDay,
+  weekCalendar,
 } from './extract'
 
 describe('ai extract', () => {
@@ -45,7 +50,7 @@ describe('ai extract', () => {
             },
             {
               type: 'text',
-              text: 'Today is Friday, 2026-12-11, 15:04, time zone America/Chicago.\n\nChat text:\nhi',
+              text: `Today is Friday, 2026-12-11, 15:04, time zone America/Chicago.\n${weekCalendar(now)}\n\nChat text:\nhi`,
             },
           ],
         },
@@ -73,7 +78,7 @@ describe('ai extract', () => {
       },
       {
         type: 'text',
-        text: 'Today is Friday, 2026-12-11, 15:04, time zone America/Chicago.',
+        text: `Today is Friday, 2026-12-11, 15:04, time zone America/Chicago.\n${weekCalendar(now)}`,
       },
     ])
   })
@@ -326,9 +331,9 @@ describe('ai extract', () => {
     }
   })
 
-  it('BE-T8: documents phone, services, otherService, all six service ids, and a 9-key example JSON in EXTRACT_SYSTEM_PROMPT', () => {
+  it('BE-T8: documents phone, services, otherService, all six service ids, and a 12-key example JSON in EXTRACT_SYSTEM_PROMPT', () => {
     expect(EXTRACT_SYSTEM_PROMPT).toContain(
-      'name, network, handle, phone, date, time, services, otherService, note',
+      'name, network, handle, phone, dateText, sentDate, date, timeText, time, services, otherService, note',
     )
 
     const servicesInstruction = EXTRACT_SYSTEM_PROMPT.match(
@@ -352,14 +357,17 @@ describe('ai extract', () => {
     const example = JSON.parse(match![1]) as Record<string, unknown>
     expect(Object.keys(example).sort()).toEqual([
       'date',
+      'dateText',
       'handle',
       'name',
       'network',
       'note',
       'otherService',
       'phone',
+      'sentDate',
       'services',
       'time',
+      'timeText',
     ])
   })
 
@@ -445,5 +453,172 @@ describe('ai extract', () => {
     )
     expect(otherWithoutText.services).toEqual(['other'])
     expect(otherWithoutText.otherService).toBe('')
+  })
+
+  it('AD-T12: weekCalendar lists four Thứ 2–Chủ nhật weeks with the Vietnamese week labels and marks today', () => {
+    const cal = weekCalendar(new Date(2026, 11, 14, 20, 15))
+    const lines = cal.split('\n')
+    expect(lines).toHaveLength(5)
+    expect(lines[1]).toBe(
+      '- last week: T2 2026-12-07, T3 2026-12-08, T4 2026-12-09, T5 2026-12-10, T6 2026-12-11, T7 2026-12-12, CN 2026-12-13',
+    )
+    expect(lines[2]).toBe(
+      '- this week (tuần này): T2 2026-12-14 (today), T3 2026-12-15, T4 2026-12-16, T5 2026-12-17, T6 2026-12-18, T7 2026-12-19, CN 2026-12-20',
+    )
+    expect(lines[3]).toContain('next week (tuần sau): T2 2026-12-21,')
+    expect(lines[3]).toContain('T6 2026-12-25')
+    expect(lines[4]).toContain('week after next (tuần sau nữa): T2 2026-12-28,')
+    expect(lines[4]).toContain('CN 2027-01-03')
+
+    // A Sunday belongs to the week that started the Monday before.
+    const sunday = weekCalendar(new Date(2026, 11, 20, 9, 0)).split('\n')
+    expect(sunday[2]).toContain('T2 2026-12-14, ')
+    expect(sunday[2]).toContain('CN 2026-12-20 (today)')
+  })
+
+  it('AD-T13: the holiday list is added to the request only when given', () => {
+    const now = new Date(2027, 0, 20, 10, 0)
+    const textOf = (holidays?: string[]) => {
+      const req = buildExtractRequest({ images: [], text: '28 Tết nha', now, timeZone: 'Asia/Ho_Chi_Minh', holidays })
+      const part = req.messages[1].content[0]
+      return part.type === 'text' ? part.text : ''
+    }
+    const withList = textOf(['28 Tết (28 tháng Chạp): 2027-02-04 (Thursday)'])
+    expect(withList).toContain(
+      'Vietnamese holidays (next dates):\n- 28 Tết (28 tháng Chạp): 2027-02-04 (Thursday)\n\nChat text:\n28 Tết nha',
+    )
+    expect(textOf()).not.toContain('Vietnamese holidays')
+    expect(textOf([])).not.toContain('Vietnamese holidays')
+  })
+
+  it('AD-T14: readExtractReply returns dateText, timeText and a valid sentDate', () => {
+    const wrap = (obj: Record<string, unknown>) => ({
+      choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(obj) } }],
+    })
+    const reply = readExtractReply(
+      wrap({ name: 'Lan', dateText: ' thứ 6 tuần sau ', timeText: '3h chiều', sentDate: '2026-12-11', date: '2026-12-25' }),
+    )
+    expect(reply.dateText).toBe('thứ 6 tuần sau')
+    expect(reply.timeText).toBe('3h chiều')
+    expect(reply.sentDate).toBe('2026-12-11')
+    expect(reply.draft.date).toBe('2026-12-25')
+    expect(readExtractReply(wrap({ sentDate: '11/12' })).sentDate).toBe('')
+    expect(readExtractReply(wrap({ dateText: 5 })).dateText).toBe('')
+  })
+
+  it('AD-T15: finishDraft sets the day and time from their words, clears a deadline date, and checks the sent date', () => {
+    const now = new Date(2026, 11, 14, 20, 15)
+    const base = {
+      name: 'Lan', phone: '', network: 'other' as const, handle: '', date: '2026-12-18', time: '03:00',
+      services: [], otherService: '', note: 'Gel',
+    }
+    const reply = (over: Partial<{ dateText: string; timeText: string; sentDate: string; note: string; date: string }>) => ({
+      draft: { ...base, ...(over.note !== undefined ? { note: over.note } : {}), ...(over.date !== undefined ? { date: over.date } : {}) },
+      dateText: over.dateText ?? '',
+      timeText: over.timeText ?? '',
+      sentDate: over.sentDate ?? '',
+    })
+    const finish = (r: ReturnType<typeof reply>) => finishDraft(r, { now, text: '', hasImages: true })
+
+    // The words win over the AI's own count.
+    expect(finish(reply({ dateText: 'thứ 6 tuần sau', timeText: '3h' }))).toMatchObject({ date: '2026-12-25', time: '15:00' })
+    // Words these rules leave to the AI keep its answer.
+    expect(finish(reply({ dateText: '28 Tết', timeText: 'trưa' }))).toMatchObject({ date: '2026-12-18', time: '03:00' })
+    expect(finish(reply({}))).toMatchObject({ date: '2026-12-18', time: '03:00', note: 'Gel' })
+    // A deadline gives no date, and its words go into the note once.
+    expect(finish(reply({ dateText: 'trước Tết' }))).toMatchObject({ date: '', note: 'Gel; trước Tết' })
+    expect(finish(reply({ dateText: 'trước Tết', note: 'Khách muốn làm trước Tết' }))).toMatchObject({
+      date: '',
+      note: 'Khách muốn làm trước Tết',
+    })
+    expect(finish(reply({ dateText: 'sau Tết', note: '' }))).toMatchObject({ date: '', note: 'sau Tết' })
+    // Counted from the day the message was sent (Friday 11 Dec).
+    expect(finish(reply({ dateText: 'thứ 2 tuần sau', sentDate: '2026-12-11' }))).toMatchObject({ date: '2026-12-14' })
+    expect(finish(reply({ dateText: 'mai', sentDate: '2026-12-13' }))).toMatchObject({ date: '2026-12-14' })
+    // A sent date in the future or over a month old is ignored.
+    expect(finish(reply({ dateText: 'mai', sentDate: '2026-12-20' }))).toMatchObject({ date: '2026-12-15' })
+    expect(finish(reply({ dateText: 'mai', sentDate: '2026-10-01' }))).toMatchObject({ date: '2026-12-15' })
+  })
+
+  it('AD-T16: referenceDay and phoneAppearsIn', () => {
+    const now = new Date(2026, 11, 14, 20, 15)
+    expect(referenceDay('', now)).toEqual(new Date(2026, 11, 14))
+    expect(referenceDay('2026-12-11', now)).toEqual(new Date(2026, 11, 11))
+    expect(referenceDay('2026-12-15', now)).toEqual(new Date(2026, 11, 14))
+    expect(referenceDay('2026-11-12', now)).toEqual(new Date(2026, 11, 14))
+
+    expect(phoneAppearsIn('0938 214 567', 'số em 0938214567 ạ')).toBe(true)
+    expect(phoneAppearsIn('0938214567', 'số em 0938.214.567')).toBe(true)
+    expect(phoneAppearsIn('0912 345 678', 'sđt +84 912 345 678')).toBe(true)
+    expect(phoneAppearsIn('+84 912 345 678', 'sđt 0912-345-678')).toBe(true)
+    expect(phoneAppearsIn('0912 345 678', 'mai 3h em qua nha')).toBe(false)
+    expect(phoneAppearsIn('0912 345 679', 'sđt 0912 345 678')).toBe(false)
+  })
+
+  it('AD-T17: a phone number not in pasted text is dropped; with a screenshot it is kept', async () => {
+    const now = new Date(2026, 11, 14, 20, 15)
+    const answer = { name: 'Lan', phone: '0912 345 678', network: 'zalo', date: '', time: '' }
+    const fetchAnswer = () =>
+      vi.fn<typeof fetch>().mockResolvedValue(
+        new Response(JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(answer) } }] }), {
+          status: 200,
+        }),
+      )
+    const run = (text: string, images: Array<{ mediaType: 'image/jpeg'; data: string }>) =>
+      extractBooking({ images, text, apiKey: 'sk', now, timeZone: 'Asia/Ho_Chi_Minh' }, fetchAnswer())
+
+    expect((await run('mai 3h em qua nha', [])).phone).toBe('')
+    expect((await run('mai 3h, sđt 0912345678', [])).phone).toBe('0912 345 678')
+    expect((await run('mai 3h em qua nha', [{ mediaType: 'image/jpeg', data: 'AAA' }])).phone).toBe('0912 345 678')
+  })
+
+  it('AD-T18: the holiday list goes in the first request for pasted text, and in a second request only for a holiday day read from a screenshot', async () => {
+    const now = new Date(2027, 0, 20, 9, 30)
+    const img = { mediaType: 'image/jpeg' as const, data: 'AAA' }
+    const answer = (obj: Record<string, unknown>) =>
+      new Response(JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(obj) } }] }), {
+        status: 200,
+      })
+    const userText = (fetchMock: ReturnType<typeof vi.fn<typeof fetch>>, call: number) => {
+      const body = JSON.parse(fetchMock.mock.calls[call][1]?.body as string)
+      const parts = body.messages[1].content as Array<{ type: string; text?: string }>
+      return parts.find((p) => p.type === 'text')?.text ?? ''
+    }
+    const run = (fetchMock: ReturnType<typeof vi.fn<typeof fetch>>, text: string, images: (typeof img)[]) =>
+      extractBooking({ images, text, apiKey: 'sk', now, timeZone: 'Asia/Ho_Chi_Minh' }, fetchMock)
+
+    // Pasted text names a holiday: one request, list included.
+    const pasted = vi.fn<typeof fetch>().mockResolvedValueOnce(answer({ dateText: '28 Tết', date: '2027-02-04' }))
+    expect((await run(pasted, '28 Tết em qua nha', [])).date).toBe('2027-02-04')
+    expect(pasted).toHaveBeenCalledTimes(1)
+    expect(userText(pasted, 0)).toContain('28 Tết (28 tháng Chạp): 2027-02-04 (Thursday)')
+
+    // Screenshot: the first answer's day is "28 Tết", so ask again with the list and use that answer.
+    const shot = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(answer({ dateText: '28 Tết', date: '2027-02-03' }))
+      .mockResolvedValueOnce(answer({ dateText: '28 Tết', date: '2027-02-04', time: '10:00' }))
+    expect(await run(shot, '', [img])).toMatchObject({ date: '2027-02-04', time: '10:00' })
+    expect(shot).toHaveBeenCalledTimes(2)
+    expect(userText(shot, 0)).not.toContain('Vietnamese holidays')
+    expect(userText(shot, 1)).toContain('Vietnamese holidays (next dates):')
+
+    // A deadline ("trước Tết") gives no date, so no second request.
+    const deadline = vi.fn<typeof fetch>().mockResolvedValueOnce(answer({ dateText: 'trước Tết', date: '2027-02-05' }))
+    expect((await run(deadline, '', [img])).date).toBe('')
+    expect(deadline).toHaveBeenCalledTimes(1)
+
+    // No holiday: one request, no list.
+    const plain = vi.fn<typeof fetch>().mockResolvedValueOnce(answer({ dateText: 'thứ 6 tuần sau', date: '2027-01-22' }))
+    expect((await run(plain, '', [img])).date).toBe('2027-01-29')
+    expect(plain).toHaveBeenCalledTimes(1)
+
+    // The second request fails: keep the first answer.
+    const flaky = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(answer({ dateText: 'mùng 2 Tết', date: '2027-02-07' }))
+      .mockResolvedValueOnce(new Response('busy', { status: 503 }))
+    expect((await run(flaky, '', [img])).date).toBe('2027-02-07')
+    expect(flaky).toHaveBeenCalledTimes(2)
   })
 })

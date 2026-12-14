@@ -2,8 +2,17 @@ import { type Lang, STRINGS } from '../i18n/strings'
 import { isValidPhone } from '../lib/contact'
 import { isValidDate, isValidTime, toLocalDateString } from '../lib/datetime'
 import { NETWORKS, isNetworkId } from '../lib/networks'
+import { normalizeText } from '../lib/search'
 import { normalizeServices } from '../lib/services'
 import type { BookingInput } from '../lib/types'
+import {
+  addDays,
+  resolveDateWords,
+  resolveTimeWords,
+  startOfDay,
+  weekIndex,
+} from './dateWords'
+import { holidayCalendar, mentionsHoliday } from './holidays'
 import type { ImageInput } from './image'
 
 export const DEEPSEEK_URL = 'https://api.deepseek.com/chat/completions'
@@ -13,18 +22,29 @@ export const REQUEST_TIMEOUT_MS = 90_000
 const NETWORK_ID_LIST = NETWORKS.map((n) => n.id).join(', ')
 
 export const EXTRACT_SYSTEM_PROMPT = `You read screenshots and pasted text of a chat between a nail and lash salon and a client, and extract one appointment booking.
-Return only a JSON object with exactly these keys: name, network, handle, phone, date, time, services, otherService, note. services is an array of strings; all other values are strings.
+Return only a JSON object with exactly these keys: name, network, handle, phone, dateText, sentDate, date, timeText, time, services, otherService, note. services is an array of strings; all other values are strings.
 - name: the client's name as shown in the chat (profile name or how they sign). Never the salon's name.
 - network: where the chat happened. Must be one of: ${NETWORK_ID_LIST}. Judge from the app's look in the screenshot (Messenger = facebook, Instagram, Threads, TikTok, Zalo, WhatsApp, iMessage or SMS = sms, a call log = phone) or from the text. Use "other" if unsure.
 - handle: the client's username, profile link, or phone number if visible, else "".
-- phone: the client's phone number if visible, else "" (a Zalo, WhatsApp, or SMS phone may also be the handle).
-- date: the appointment date as YYYY-MM-DD, else "". Resolve words like "tomorrow" or "Saturday" from the date the message was sent when the screenshot shows it, otherwise from today's date given below. Do not pick a past date unless the chat clearly says so.
-- time: the appointment start time as 24-hour HH:mm, else "".
+- phone: the client's phone number exactly as written in the chat, else "". Copy the digits; never guess, complete or invent a number. A Zalo, WhatsApp, or SMS phone may also be the handle.
+- dateText: the words from the chat, copied as written, for the appointment day both sides agreed on last (for example "thứ 6 tuần sau", "mai", "27/4", "28 Tết"), else "". Never a deadline, a rough period, or a day that was turned down.
+- sentDate: the date (YYYY-MM-DD) the message holding dateText was sent, only when the screenshot shows it (a header such as "T6 11/12" or "Hôm qua"), else "".
+- date: the appointment date as YYYY-MM-DD, else "". Look days up in the calendar given with the chat; do not count weekdays yourself.
+  - A week runs from Thứ 2 (Monday) to Chủ nhật (Sunday).
+  - "thứ X" or "thứ X này": that day in the current week, or next week's if it has passed. "thứ X tuần sau": that day next week. "thứ X tuần sau nữa": that day in the week after next.
+  - "mai" = tomorrow. "mốt" or "ngày kia" = the day after tomorrow. "hôm nay", "chiều nay", "tối nay" = today.
+  - Count from sentDate when it is known, otherwise from today.
+  - A day without a year is the next one that is not in the past.
+  - A deadline or a rough period is not the appointment day: "trước 30/4", "trước Tết", "sau Tết", "dịp Tết", "cách Tết mấy ngày", "tuần sau" without a day. Use the exact day agreed later in the chat. If there is none, date is "" and the client's words go into note.
+  - A count from a holiday needs a number and starts from the holiday's main day (mùng 1 for Tết): "trước Tết 2 ngày" is 2 days before mùng 1. Use the holiday list when one is given.
+  - If the day changed during the chat, use the last day both sides agreed on.
+- timeText: the words from the chat, copied as written, for the agreed start time (for example "3h chiều", "10h sáng", "5 giờ rưỡi"), else "".
+- time: the start time as 24-hour HH:mm, else "". "sáng" is morning; "trưa" is around noon (1h trưa = 13:00); "chiều" and "tối" are afternoon and evening (3h chiều = 15:00, 7h tối = 19:00); "rưỡi" is half past. Without sáng, chiều or tối, pick the hour inside salon hours 08:00–21:00 (3h = 15:00, 9h = 09:00).
 - services: an array of ids from natural (manicure on natural nails, "tay thật", "làm tay"), extensions ("tay úp", "úp móng", nail tips or extensions), pedicure ("chân", "móng chân"), lashLift ("uốn mi"), lashExtensions ("nối mi"), other (any other service); [] if unknown.
 - otherService: short text for a service not in the list, else "".
-- note: other details (color, shape, design, removal, number of people) in the chat's language. "" if none.
+- note: other details (color, shape, design, removal, number of people) in the chat's language, plus the client's words about the day when date is "". "" if none.
 If several times were discussed, use the one both sides agreed on last.
-Example JSON: {"name":"Lan","network":"instagram","handle":"@lan.nails","phone":"0912 345 678","date":"2026-12-20","time":"14:30","services":["natural","pedicure"],"otherService":"","note":"Gel, almond shape"}`
+Example JSON: {"name":"Lan","network":"instagram","handle":"@lan.nails","phone":"0912 345 678","dateText":"thứ 7 tuần sau","sentDate":"","date":"2026-12-26","timeText":"2h rưỡi chiều","time":"14:30","services":["natural","pedicure"],"otherService":"","note":"Gel, almond shape"}`
 
 export type ExtractErrorKind =
   | 'no-key'
@@ -73,6 +93,31 @@ export interface BuildExtractRequestInput {
   text: string
   now: Date
   timeZone: string
+  /** Holiday lines from `holidayCalendar`; sent only when the chat names a holiday. */
+  holidays?: string[]
+}
+
+const CALENDAR_WEEKS = [
+  'last week',
+  'this week (tuần này)',
+  'next week (tuần sau)',
+  'week after next (tuần sau nữa)',
+] as const
+const VI_WEEKDAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'] as const
+
+/** Four weeks, Thứ 2 to Chủ nhật, from last week to the week after next. */
+export function weekCalendar(now: Date): string {
+  const today = startOfDay(now)
+  const monday = addDays(today, -weekIndex(today))
+  const lines = CALENDAR_WEEKS.map((label, w) => {
+    const days = VI_WEEKDAYS.map((name, i) => {
+      const d = addDays(monday, (w - 1) * 7 + i)
+      const mark = d.getTime() === today.getTime() ? ' (today)' : ''
+      return `${name} ${toLocalDateString(d)}${mark}`
+    })
+    return `- ${label}: ${days.join(', ')}`
+  })
+  return `Calendar (T2 = Thứ 2 = Monday … T7 = Thứ 7 = Saturday, CN = Chủ nhật = Sunday):\n${lines.join('\n')}`
 }
 
 export type DeepSeekContentPart =
@@ -96,15 +141,21 @@ export function buildExtractRequest({
   text,
   now,
   timeZone,
+  holidays,
 }: BuildExtractRequestInput): DeepSeekExtractRequest {
   const weekday = WEEKDAYS[now.getDay()]
   const dateStr = toLocalDateString(now)
   const timeStr = `${pad2(now.getHours())}:${pad2(now.getMinutes())}`
   const trimmedText = text.trim()
 
-  const promptText = trimmedText
-    ? `Today is ${weekday}, ${dateStr}, ${timeStr}, time zone ${timeZone}.\n\nChat text:\n${trimmedText}`
-    : `Today is ${weekday}, ${dateStr}, ${timeStr}, time zone ${timeZone}.`
+  const parts = [
+    `Today is ${weekday}, ${dateStr}, ${timeStr}, time zone ${timeZone}.\n${weekCalendar(now)}`,
+  ]
+  if (holidays && holidays.length > 0) {
+    parts.push(`Vietnamese holidays (next dates):\n${holidays.map((h) => `- ${h}`).join('\n')}`)
+  }
+  if (trimmedText) parts.push(`Chat text:\n${trimmedText}`)
+  const promptText = parts.join('\n\n')
 
   const content: DeepSeekContentPart[] = [
     ...images.map((img) => ({
@@ -130,7 +181,19 @@ export function buildExtractRequest({
   }
 }
 
+/** The AI's answer: the checked draft plus the words it read for the day and time. */
+export interface ExtractReply {
+  draft: BookingInput
+  dateText: string
+  timeText: string
+  sentDate: string
+}
+
 export function parseExtractResponse(body: unknown): BookingInput {
+  return readExtractReply(body).draft
+}
+
+export function readExtractReply(body: unknown): ExtractReply {
   if (typeof body !== 'object' || body === null) {
     throw new ExtractError('bad-response')
   }
@@ -202,17 +265,69 @@ export function parseExtractResponse(body: unknown): BookingInput {
       ? normalizeServices([...baseServices, 'other'])
       : baseServices
 
+  const rawSentDate = trimString(obj.sentDate)
+
   return {
-    name: trimString(obj.name),
-    phone: isValidPhone(rawPhone) ? rawPhone : '',
-    network: isNetworkId(obj.network) ? obj.network : 'other',
-    handle: trimString(obj.handle),
-    date: isValidDate(rawDate) ? rawDate : '',
-    time: isValidTime(rawTime) ? rawTime : '',
-    services,
-    otherService: services.includes('other') ? rawOtherService : '',
-    note: trimString(obj.note),
+    draft: {
+      name: trimString(obj.name),
+      phone: isValidPhone(rawPhone) ? rawPhone : '',
+      network: isNetworkId(obj.network) ? obj.network : 'other',
+      handle: trimString(obj.handle),
+      date: isValidDate(rawDate) ? rawDate : '',
+      time: isValidTime(rawTime) ? rawTime : '',
+      services,
+      otherService: services.includes('other') ? rawOtherService : '',
+      note: trimString(obj.note),
+    },
+    dateText: trimString(obj.dateText),
+    timeText: trimString(obj.timeText),
+    sentDate: isValidDate(rawSentDate) ? rawSentDate : '',
   }
+}
+
+/** The day the date words were written: the AI's sentDate if it is within the last 31 days, else today. */
+export function referenceDay(sentDate: string, now: Date): Date {
+  const today = startOfDay(now)
+  if (!isValidDate(sentDate)) return today
+  const [y, m, d] = sentDate.split('-').map(Number)
+  const sent = new Date(y, m - 1, d)
+  return sent <= today && sent >= addDays(today, -31) ? sent : today
+}
+
+/** True when the phone's digits (last 9, so +84 and 0 both match) appear in the text. */
+export function phoneAppearsIn(phone: string, text: string): boolean {
+  const digits = phone.replace(/\D/g, '')
+  const tail = digits.length > 9 ? digits.slice(-9) : digits
+  return tail !== '' && text.replace(/[\s.()+-]/g, '').includes(tail)
+}
+
+export interface FinishDraftInput {
+  now: Date
+  /** The pasted chat text. */
+  text: string
+  hasImages: boolean
+}
+
+/**
+ * Applies the fixed rules on top of the AI's answer: the day and time from
+ * their words (`resolveDateWords`, `resolveTimeWords`), no date for a deadline
+ * or rough period, and no phone number that is not in pasted text.
+ */
+export function finishDraft(reply: ExtractReply, { now, text, hasImages }: FinishDraftInput): BookingInput {
+  const draft = { ...reply.draft }
+  const day = resolveDateWords(reply.dateText, referenceDay(reply.sentDate, now))
+  if (day.kind === 'date') {
+    draft.date = day.date
+  } else if (day.kind === 'vague') {
+    draft.date = ''
+    if (!normalizeText(draft.note).includes(normalizeText(reply.dateText))) {
+      draft.note = draft.note ? `${draft.note}; ${reply.dateText}` : reply.dateText
+    }
+  }
+  const time = resolveTimeWords(reply.timeText)
+  if (time) draft.time = time
+  if (!hasImages && draft.phone && !phoneAppearsIn(draft.phone, text)) draft.phone = ''
+  return draft
 }
 
 export function toExtractError(err: unknown): ExtractError {
@@ -249,57 +364,80 @@ export async function extractBooking(
   }
 
   try {
-    const requestBody = buildExtractRequest({ images, text, now, timeZone })
+    const holidayInText = mentionsHoliday(text)
+    const ask = (holidays?: string[]) =>
+      requestReply(buildExtractRequest({ images, text, now, timeZone, holidays }), trimmedKey, fetchImpl)
 
-    let res: Response
-    try {
-      res = await fetchImpl(DEEPSEEK_URL, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${trimmedKey}`,
-        },
-        body: JSON.stringify(requestBody),
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-      })
-    } catch (err) {
-      if (
-        (err instanceof Error || err instanceof DOMException) &&
-        (err.name === 'TimeoutError' || err.name === 'AbortError')
-      ) {
-        throw new ExtractError('busy')
+    let reply = await ask(holidayInText ? holidayCalendar(now) : undefined)
+    // The day is tied to a holiday seen only in a screenshot: ask again with the holiday list.
+    if (
+      !holidayInText &&
+      mentionsHoliday(reply.dateText) &&
+      resolveDateWords(reply.dateText, referenceDay(reply.sentDate, now)).kind === 'unknown'
+    ) {
+      try {
+        reply = await ask(holidayCalendar(now))
+      } catch {
+        // Keep the first answer.
       }
-      throw new ExtractError('offline')
     }
-
-    if (!res.ok) {
-      if (res.status === 401 || res.status === 403) {
-        throw new ExtractError('bad-key')
-      }
-      if (res.status === 402) {
-        throw new ExtractError('no-balance')
-      }
-      if (
-        res.status === 429 ||
-        res.status === 500 ||
-        res.status === 502 ||
-        res.status === 503 ||
-        res.status === 504
-      ) {
-        throw new ExtractError('busy')
-      }
-      throw new ExtractError('failed')
-    }
-
-    let body: unknown
-    try {
-      body = await res.json()
-    } catch {
-      throw new ExtractError('bad-response')
-    }
-
-    return parseExtractResponse(body)
+    return finishDraft(reply, { now, text, hasImages: images.length > 0 })
   } catch (err) {
     throw toExtractError(err)
   }
+}
+
+async function requestReply(
+  requestBody: DeepSeekExtractRequest,
+  trimmedKey: string,
+  fetchImpl: typeof fetch,
+): Promise<ExtractReply> {
+  let res: Response
+  try {
+    res = await fetchImpl(DEEPSEEK_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${trimmedKey}`,
+      },
+      body: JSON.stringify(requestBody),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    })
+  } catch (err) {
+    if (
+      (err instanceof Error || err instanceof DOMException) &&
+      (err.name === 'TimeoutError' || err.name === 'AbortError')
+    ) {
+      throw new ExtractError('busy')
+    }
+    throw new ExtractError('offline')
+  }
+
+  if (!res.ok) {
+    if (res.status === 401 || res.status === 403) {
+      throw new ExtractError('bad-key')
+    }
+    if (res.status === 402) {
+      throw new ExtractError('no-balance')
+    }
+    if (
+      res.status === 429 ||
+      res.status === 500 ||
+      res.status === 502 ||
+      res.status === 503 ||
+      res.status === 504
+    ) {
+      throw new ExtractError('busy')
+    }
+    throw new ExtractError('failed')
+  }
+
+  let body: unknown
+  try {
+    body = await res.json()
+  } catch {
+    throw new ExtractError('bad-response')
+  }
+
+  return readExtractReply(body)
 }

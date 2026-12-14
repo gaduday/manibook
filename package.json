@@ -11,7 +11,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "check": "npm run lint && npm run build",
-    "icons": "pwa-assets-generator"
+    "icons": "pwa-assets-generator",
+    "eval:ai": "node scripts/eval-ai/run.mjs"
   },
   "dependencies": {
     "dexie": "^4.4.7",
