@@ -10,4 +10,4 @@ Project wiki: wiki/README.md — read it first.
 - The app is named Béa for users; keep the internal `manibook` names (DB, storage keys, backup marker, `.ics` UID) — renaming them loses data. See `wiki/modules/branding.md`.
 - Removing the iPhone Home Screen icon deletes the app's bookings. Any instruction to re-add the app must say: download a backup first, restore after.
 - Repo `gaduday/manibook`, commits authored by gaduday. Never use the `doaptech` account for this project.
-- Pushing to `main` deploys to GitHub Pages at `https://gaduday.github.io/manibook/`.
+- Pushing to `main` deploys to GitHub Pages at `https://bobeo.app` (custom domain; DNS at Name.com).

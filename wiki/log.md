@@ -59,3 +59,17 @@ Lessons:
 - List rows with long English labels hid the note; Phone UI rule added in [[conventions]] (review 1, F13).
 - Contrast rule (≥ 4.5:1 for muted text) added in [[conventions]] (OCR O2).
 - Reviewer BLOCKING calls on untyped callers and all-options-at-once inputs were dropped to NIT (F12, O3, test-review F4/F10).
+
+## 2026-12-14 · bea-domain · branch `agent/bea-domain`
+
+Moved the live site from `https://gaduday.github.io/manibook/` to `https://bobeo.app` after the user pointed DNS at GitHub Pages (Name.com).
+
+- Files: `vite.config.ts` (`base`, `start_url`, `scope` → `/`), `README.md` (URL, moving note), `src/branding.test.ts` (DOM-T1), `AGENTS.md`, wiki.
+- Pages: custom domain set with `gh api -X PUT repos/gaduday/manibook/pages -f cname=bobeo.app`, then `https_enforced=true` once the certificate was issued.
+- Tests: 91 passing in 22 files. `npm run check` passes.
+- Done inline (config change, no delegates).
+
+Lessons:
+
+- Custom-domain steps, DNS records and the `CNAME`-file trap recorded in [[gotchas]] → Custom domain.
+- How the old install still opens after the redirect (service-worker cache) and how to recover if it does not, in [[gotchas]] → Old install after the domain move.

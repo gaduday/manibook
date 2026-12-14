@@ -24,5 +24,6 @@ The user-facing name is **Béa** (the user's salon "Béa — Nails - Eyelashes")
 
 ## Names that stay `manibook` (data continuity)
 
-- Dexie DB `manibook`, `localStorage` keys `manibook.*`, backup marker `app: 'manibook'`, `.ics` `UID:<id>@manibook` and `PRODID`, repo `gaduday/manibook`, Vite `base: '/manibook/'` (until the custom-domain move).
+- Dexie DB `manibook`, `localStorage` keys `manibook.*`, backup marker `app: 'manibook'`, `.ics` `UID:<id>@manibook` and `PRODID`, repo `gaduday/manibook`.
+- The live address is `https://bobeo.app` (Vite `base: '/'`); see [[gotchas]] → Custom domain.
 - Renaming any of them loses or duplicates the user's data.

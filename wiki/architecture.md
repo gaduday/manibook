@@ -42,5 +42,6 @@ Hash routing avoids 404s on GitHub Pages, which has no SPA rewrite.
 
 ## Build and deploy
 
-- `vite.config.ts` sets `base: '/manibook/'`, the PWA manifest (`start_url` and `scope` `/manibook/`, `display: standalone`) and `registerType: 'autoUpdate'`.
+- `vite.config.ts` sets `base: '/'`, the PWA manifest (`start_url` and `scope` `/`, `display: standalone`) and `registerType: 'autoUpdate'`.
+- Custom domain `bobeo.app` is set in the repo's Pages settings (see [[gotchas]] → Custom domain).
 - `.github/workflows/deploy.yml`: job `build` (Node 22, `npm ci`, `npm test`, `npm run build`, upload `dist`) → job `deploy` (`actions/deploy-pages`). Workflow permission is `contents: read`. Only `deploy` gets `pages: write` and `id-token: write`.

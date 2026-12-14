@@ -2,7 +2,7 @@
 
 The app is branded **Béa** ("Béa — Nails - Eyelashes", the user's salon); the repo, DB and code still say Manibook. It is a private nail and lash booking PWA for one user on an iPhone Home Screen. It stores bookings (client name, phone, social network, handle, date, time, services, note) in IndexedDB on the phone. It fills the booking form from chat screenshots or pasted chat text with the DeepSeek API, called straight from the browser with the user's own key. There is no backend. UI in English or Vietnamese, light/dark/auto.
 
-- Live site: `https://gaduday.github.io/manibook/` (GitHub repo `gaduday/manibook`, Pages deployed by `.github/workflows/deploy.yml` on push to `main`). Planned move to `bobeo.app` (DNS at Name.com) — see [[gotchas]] → Custom domain.
+- Live site: `https://bobeo.app` (GitHub Pages custom domain; repo `gaduday/manibook`, deployed by `.github/workflows/deploy.yml` on push to `main`). DNS at Name.com. The old `https://gaduday.github.io/manibook/` redirects there — see [[gotchas]] → Custom domain.
 - Top priority from the user: easy one-handed use on an iPhone with a clean UI (see [[conventions]] → Phone UI).
 - User-facing install and setup steps are in `README.md`.
 
@@ -18,7 +18,7 @@ The app is branded **Béa** ("Béa — Nails - Eyelashes", the user's salon); th
 
 | Command | Does |
 |---|---|
-| `npm run dev` | Dev server. Open `http://localhost:5173/manibook/` (base path is `/manibook/`) |
+| `npm run dev` | Dev server. Open `http://localhost:5173/` (base path is `/`) |
 | `npm test` | All tests once (`vitest run`) |
 | `npx vitest run src/db/backup.test.ts -t "T19"` | One file, one test |
 | `npm run check` | oxlint, then `tsc -b`, then `vite build` |

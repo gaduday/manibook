@@ -1,6 +1,6 @@
 # Testing
 
-Vitest + jsdom + Testing Library. 90 tests in 22 files as of 2026-12-13 (after bea-brand). All run in a few seconds.
+Vitest + jsdom + Testing Library. 91 tests in 22 files as of 2026-12-14 (after bea-domain). All run in a few seconds.
 
 ## Layout
 
@@ -14,7 +14,7 @@ Vitest + jsdom + Testing Library. 90 tests in 22 files as of 2026-12-13 (after b
 
 ## Test IDs
 
-- Test names start with an ID: `T1`–`T41` (original spec), `CR1-*` and `CR2-*` (fixes from code reviews 1 and 2), `DS-T1`–`DS-T25` (deepseek-phone-ui: DeepSeek, i18n, theme, contact links, phone UI), `BE-T1`–`BE-T23` (bea-brand: services, phone, branding, colors, back arrow). Example: `it('DS-T23: merges AI draft against edits made while loading')` in `src/screens/BookingEditor.test.tsx`.
+- Test names start with an ID: `T1`–`T41` (original spec), `CR1-*` and `CR2-*` (fixes from code reviews 1 and 2), `DS-T1`–`DS-T25` (deepseek-phone-ui: DeepSeek, i18n, theme, contact links, phone UI), `BE-T1`–`BE-T23` (bea-brand: services, phone, branding, colors, back arrow), `DOM-T1` (bea-domain: root base path and README URL). Example: `it('DS-T23: merges AI draft against edits made while loading')` in `src/screens/BookingEditor.test.tsx`.
 - New tests: use the next free ID, or a prefix naming the task.
 
 ## Running
