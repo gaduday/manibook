@@ -103,3 +103,14 @@ Lessons:
 - A layout description in the prompt did not fix app detection; having the AI copy what it sees and deciding in code did — same pattern as dates. Recorded in [[modules/ai-import]] → Traps.
 - The first test screenshots wrote the app's name in the header, which made app detection look solved. Look-alikes must not show the app name ([[testing]] → AI test set).
 - The AI misread a drawn camera icon as "+": header-text rules go before icon rules.
+
+## 2026-12-14 · ai-context-fix · branch `agent/ai-context-fix`
+
+Bug from the user's Zalo screenshot: the client asked "thứ 5 tuần sau 8h tối", the salon offered "9h", the client agreed. The app gave 09:00 and no name ("Clone"). Fixed with a `dayPart` reply key used by `resolveTimeWords`, and a header fallback for an empty name.
+
+- Files: `src/ai/extract.ts`, `src/ai/dateWords.ts`, tests, `scripts/eval-ai/` (E23, S7 dark Zalo look-alike).
+- Real screenshot: 0/3 → 3/3 right. Test set: 177/178 (one known miss on "trước Tết 3 ngày", AI variance). Tests: 120 in 26 files.
+
+Lessons:
+
+- Time words must be read with the chat's context: the part of day is often only in an earlier message. Recorded in [[modules/ai-import]] → Traps.

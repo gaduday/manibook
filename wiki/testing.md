@@ -1,6 +1,6 @@
 # Testing
 
-Vitest + jsdom + Testing Library. 117 tests in 26 files as of 2026-12-14 (after ai-network). All run in a few seconds.
+Vitest + jsdom + Testing Library. 120 tests in 26 files as of 2026-12-14 (after ai-context-fix). All run in a few seconds.
 
 ## Layout
 
@@ -14,7 +14,7 @@ Vitest + jsdom + Testing Library. 117 tests in 26 files as of 2026-12-14 (after 
 
 ## Test IDs
 
-- Test names start with an ID: `T1`–`T41` (original spec), `CR1-*` and `CR2-*` (fixes from code reviews 1 and 2), `DS-T1`–`DS-T25` (deepseek-phone-ui: DeepSeek, i18n, theme, contact links, phone UI), `BE-T1`–`BE-T23` (bea-brand: services, phone, branding, colors, back arrow), `DOM-T1` (bea-domain: root base path and README URL), `AD-T1`–`AD-T19` (ai-dates: Vietnamese day/time words, date labels, holidays, lunar calendar, phone guard, two-request flow), `NW-T1`–`NW-T7` (ai-network: chat app from the screen layout, blank-reply retry). Example: `it('DS-T23: merges AI draft against edits made while loading')` in `src/screens/BookingEditor.test.tsx`.
+- Test names start with an ID: `T1`–`T41` (original spec), `CR1-*` and `CR2-*` (fixes from code reviews 1 and 2), `DS-T1`–`DS-T25` (deepseek-phone-ui: DeepSeek, i18n, theme, contact links, phone UI), `BE-T1`–`BE-T23` (bea-brand: services, phone, branding, colors, back arrow), `DOM-T1` (bea-domain: root base path and README URL), `AD-T1`–`AD-T19` (ai-dates: Vietnamese day/time words, date labels, holidays, lunar calendar, phone guard, two-request flow), `NW-T1`–`NW-T7` (ai-network: chat app from the screen layout, blank-reply retry), `FX-T1`–`FX-T2` and `AD-T20` (ai-context-fix: part of day from earlier messages, name from the header). Example: `it('DS-T23: merges AI draft against edits made while loading')` in `src/screens/BookingEditor.test.tsx`.
 - New tests: use the next free ID, or a prefix naming the task.
 
 ## Running
