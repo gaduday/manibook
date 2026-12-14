@@ -73,3 +73,19 @@ Lessons:
 
 - Custom-domain steps, DNS records and the `CNAME`-file trap recorded in [[gotchas]] → Custom domain.
 - How the old install still opens after the redirect (service-worker cache) and how to recover if it does not, in [[gotchas]] → Old install after the domain move.
+
+## 2026-12-14 · ai-dates · branch `agent/ai-dates`
+
+Made AI import reliable for Vietnamese day and time words. The AI copies the words for the agreed day and time; fixed rules in `src/ai/dateWords.ts` turn them into a date and time. Added a 4-week calendar to every request, a Vietnamese holiday list (own lunar calendar) sent only when the chat names a holiday, no date for deadlines like "trước 30/4", and a guard against invented phone numbers. Added a live AI test set.
+
+- Files: new `src/ai/dateWords.ts`, `src/ai/holidays.ts`, `src/lib/lunar.ts`, `scripts/eval-ai/` (runner, 27 cases, 5 screenshots); changed `src/ai/extract.ts`, `package.json` (`eval:ai`).
+- Tests: 109 passing in 25 files (`AD-T1`–`AD-T18`). `npm run check` passes.
+- AI test set: 130/148 → 148/148 fields right (two runs). `temperature: 0` gave no gain, not added.
+- Done inline after the user approved the plan; the user asked that holidays stay a minor side and the weekday rules ("thứ 6 tuần sau", "thứ 2 tuần sau nữa") be guaranteed.
+- Not checked on the iPhone yet.
+
+Lessons:
+
+- With only today's date in the request, the AI miscounted weekdays ("tuần sau", "mốt"). The calendar plus code rules on the copied words fixed every case; which of the two did the work was not measured separately. Recorded in [[modules/ai-import]].
+- Accent-free matching traps (`sau`/`sáu`, `mung`/`mừng`, `le`/`lẽ`…) and ASCII-only `\b` noted in [[modules/ai-import]] → Traps.
+- The live test set and how to run it: [[testing]] → AI test set.

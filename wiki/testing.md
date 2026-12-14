@@ -1,6 +1,6 @@
 # Testing
 
-Vitest + jsdom + Testing Library. 91 tests in 22 files as of 2026-12-14 (after bea-domain). All run in a few seconds.
+Vitest + jsdom + Testing Library. 109 tests in 25 files as of 2026-12-14 (after ai-dates). All run in a few seconds.
 
 ## Layout
 
@@ -14,7 +14,7 @@ Vitest + jsdom + Testing Library. 91 tests in 22 files as of 2026-12-14 (after b
 
 ## Test IDs
 
-- Test names start with an ID: `T1`–`T41` (original spec), `CR1-*` and `CR2-*` (fixes from code reviews 1 and 2), `DS-T1`–`DS-T25` (deepseek-phone-ui: DeepSeek, i18n, theme, contact links, phone UI), `BE-T1`–`BE-T23` (bea-brand: services, phone, branding, colors, back arrow), `DOM-T1` (bea-domain: root base path and README URL). Example: `it('DS-T23: merges AI draft against edits made while loading')` in `src/screens/BookingEditor.test.tsx`.
+- Test names start with an ID: `T1`–`T41` (original spec), `CR1-*` and `CR2-*` (fixes from code reviews 1 and 2), `DS-T1`–`DS-T25` (deepseek-phone-ui: DeepSeek, i18n, theme, contact links, phone UI), `BE-T1`–`BE-T23` (bea-brand: services, phone, branding, colors, back arrow), `DOM-T1` (bea-domain: root base path and README URL), `AD-T1`–`AD-T18` (ai-dates: Vietnamese day/time words, holidays, lunar calendar, phone guard, two-request flow). Example: `it('DS-T23: merges AI draft against edits made while loading')` in `src/screens/BookingEditor.test.tsx`.
 - New tests: use the next free ID, or a prefix naming the task.
 
 ## Running
@@ -36,11 +36,13 @@ Vitest + jsdom + Testing Library. 91 tests in 22 files as of 2026-12-14 (after b
 - `navigator.share` / `canShare`: set them with `Object.defineProperty(navigator, ...)` and restore the saved descriptors in `afterEach` (`src/screens/Settings.test.tsx`). `vi.restoreAllMocks()` does not undo `defineProperty`.
 - Other browser APIs: stub with `vi.spyOn` (for example `URL.createObjectURL` in `CR2-O8`); `vi.restoreAllMocks()` in `src/test/setup.ts` undoes it.
 
-## Live DeepSeek check (by hand, needs a key)
+## AI test set (live DeepSeek, needs a key)
 
-- Load the real `extractBooking` with Vite's `createServer({ server: { middlewareMode: true } })` + `ssrLoadModule('/src/ai/extract.ts')` in a Node script, then call it with a screenshot and a chat text.
-- Read the key from a file passed as an argument; never put it in the script, the repo, or a log. Delete the file afterwards.
-- Result on 2026-12-12 (`deepseek-flash`): screenshot 1.0 s, text 0.5 s, all fields right — see [[modules/ai-import]].
+- `DEEPSEEK_KEY_FILE=<file outside the repo> npm run eval:ai -- --runs 2` runs the made-up chats in `scripts/eval-ai/cases.json` (pasted text, plus screenshots in `scripts/eval-ai/shots/`) through the real `extractBooking` and lists every wrong field. Options: `--only E1,S2`, `--temperature 0`, `--out result.json`.
+- Each case fixes "today" (`now`), so expected answers never change. Fields checked: `name`, `network`, `date`, `time`, `services`, `phone` (`""`) or `phoneDigitsEnd`.
+- Run it before and after any change to the prompt, `dateWords.ts` or `holidays.ts`; add a case for each mistake found on the phone.
+- The key is read from the file at run time only; never put it in the script, the repo, or a log.
+- Scores: see [[modules/ai-import]] → Measured.
 
 ## Phone screenshots
 
