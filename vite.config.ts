@@ -3,7 +3,7 @@ import { VitePWA } from 'vite-plugin-pwa'
 import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
-  base: '/manibook/',
+  base: '/',
   plugins: [
     react(),
     VitePWA({
@@ -15,8 +15,8 @@ export default defineConfig({
         theme_color: '#F7EDEC',
         background_color: '#F7EDEC',
         display: 'standalone',
-        start_url: '/manibook/',
-        scope: '/manibook/',
+        start_url: '/',
+        scope: '/',
         icons: [
           {
             src: 'pwa-192x192.png',

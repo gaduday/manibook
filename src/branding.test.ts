@@ -55,4 +55,16 @@ describe('branding', () => {
 
     expect(fs.existsSync(path.join(ROOT, 'public/icon.svg'))).toBe(false)
   })
+
+  it('DOM-T1: serves from the bobeo.app root, with manifest start_url and scope at /', () => {
+    const viteConfig = fs.readFileSync(path.join(ROOT, 'vite.config.ts'), 'utf8')
+    expect(viteConfig).toMatch(/(?<![\w$])base:\s*'\/'/)
+    expect(viteConfig).toMatch(/(?<![\w$])start_url:\s*'\/'/)
+    expect(viteConfig).toMatch(/(?<![\w$])scope:\s*'\/'/)
+    expect(viteConfig).not.toContain('/manibook/')
+
+    const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8')
+    expect(readme).toContain('https://bobeo.app')
+    expect(readme).not.toContain('gaduday.github.io/manibook')
+  })
 })

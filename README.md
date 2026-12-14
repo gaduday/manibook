@@ -6,7 +6,7 @@ Bookings are stored only on your phone in IndexedDB — there is no backend serv
 
 ## Install on iPhone
 
-1. Open `https://gaduday.github.io/manibook/` in **Safari**.
+1. Open `https://bobeo.app` in **Safari**.
 2. Tap the **Share** button at the bottom of the screen.
 3. Tap **Add to Home Screen**, then **Add**.
 4. Open **Béa** from your Home Screen.
