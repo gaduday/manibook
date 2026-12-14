@@ -232,3 +232,67 @@ export function resolveTimeWords(text: string): string | null {
   }
   return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`
 }
+
+const EN_WEEKDAYS: Record<string, number> = {
+  mon: 0, monday: 0, tue: 1, tues: 1, tuesday: 1, wed: 2, wednesday: 2, thu: 3, thur: 3, thurs: 3, thursday: 3,
+  fri: 4, friday: 4, sat: 5, saturday: 5, sun: 6, sunday: 6,
+}
+const EN_MONTHS: Record<string, number> = {
+  jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12,
+}
+
+/**
+ * Resolves the date label a chat app shows above a message ("FRI AT 18:40",
+ * "T6 11/12", "Hôm qua", "DEC 13 AT 13:35", "Dec 3, 2025", "14:03") to the
+ * day it was sent, as YYYY-MM-DD, or "" when not understood. A label with a
+ * weekday only is the latest past day with that name; a time only is today.
+ */
+export function resolveSentWords(text: string, now: Date): string {
+  const folded = normalizeText(text).replace(/[,]/g, ' ')
+  if (!folded) return ''
+  const today = startOfDay(now)
+  const past = (d: Date | null) => (d && d <= today ? toLocalDateString(d) : '')
+
+  if (/\b(hom nay|today)\b/.test(folded)) return toLocalDateString(today)
+  if (/\b(hom qua|yesterday)\b/.test(folded)) return toLocalDateString(addDays(today, -1))
+
+  // "DEC 13", "13 DEC", "Dec 3 2025"
+  const monthFirst = folded.match(/\b([a-z]{3,4})[a-z]*\s+(\d{1,2})(?:\s+(\d{4}))?\b/)
+  const dayFirst = folded.match(/\b(\d{1,2})\s+([a-z]{3,4})[a-z]*(?:\s+(\d{4}))?\b/)
+  for (const [mon, day, year] of [
+    monthFirst ? [monthFirst[1], monthFirst[2], monthFirst[3]] : null,
+    dayFirst ? [dayFirst[2], dayFirst[1], dayFirst[3]] : null,
+  ].filter((x): x is string[] => x !== null)) {
+    const m = EN_MONTHS[mon]
+    if (!m) continue
+    if (year) return past(validDate(Number(year), m, Number(day)))
+    let d = validDate(today.getFullYear(), m, Number(day))
+    if (d && d > today) d = validDate(today.getFullYear() - 1, m, Number(day))
+    return past(d)
+  }
+
+  // "11/12", "11/12/2026", "T6 11/12"
+  const numeric = folded.match(/\b(\d{1,2})[/-](\d{1,2})(?:[/-](\d{4}|\d{2}))?\b/)
+  if (numeric) {
+    const [, d, m, y] = numeric
+    if (y) return past(validDate(y.length === 2 ? 2000 + Number(y) : Number(y), Number(m), Number(d)))
+    let dt = validDate(today.getFullYear(), Number(m), Number(d))
+    if (dt && dt > today) dt = validDate(today.getFullYear() - 1, Number(m), Number(d))
+    return past(dt)
+  }
+
+  // A weekday only: "FRI AT 18:40", "T6 18:40", "Thứ 6"
+  const vi = findWeekdays(folded)
+  const en = [...folded.matchAll(/\b([a-z]+)\b/g)].map((m) => EN_WEEKDAYS[m[1]]).filter((n) => n !== undefined)
+  // Vietnamese first: "thu" in "thu 6" is thứ, not Thursday.
+  const weekdays = vi.length > 0 ? vi : [...new Set(en)]
+  if (weekdays.length === 1) {
+    const back = (weekIndex(today) - weekdays[0] + 7) % 7 || 7
+    return toLocalDateString(addDays(today, -back))
+  }
+  if (weekdays.length > 1) return ''
+
+  // A time only ("14:03", "9:30 PM") is today.
+  if (/^\d{1,2}[:h]\d{2}(\s*(am|pm|sa|ch))?$/.test(folded)) return toLocalDateString(today)
+  return ''
+}

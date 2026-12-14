@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { resolveDateWords, resolveTimeWords } from './dateWords'
+import { resolveDateWords, resolveSentWords, resolveTimeWords } from './dateWords'
 
 // Monday 2026-12-14. This week: 14–20 Dec, next week: 21–27, week after next: 28 Dec – 3 Jan.
 const MONDAY = new Date(2026, 11, 14)
@@ -145,6 +145,40 @@ describe('resolveTimeWords', () => {
     ]
     for (const [words, want] of cases) {
       expect(resolveTimeWords(words), words).toBe(want)
+    }
+  })
+})
+
+describe('resolveSentWords', () => {
+  it('AD-T19: reads the date label above a message (Monday 2026-12-14 20:15)', () => {
+    const now = new Date(2026, 11, 14, 20, 15)
+    const cases: Array<[string, string]> = [
+      ['FRI AT 18:40', '2026-12-11'],
+      ['Friday 18:40', '2026-12-11'],
+      ['T6 18:40', '2026-12-11'],
+      ['Thứ 6', '2026-12-11'],
+      ['thu 6 18:40', '2026-12-11'],
+      ['MON AT 09:00', '2026-12-07'],
+      ['SUN', '2026-12-13'],
+      ['DEC 13 AT 13:35', '2026-12-13'],
+      ['13 Dec', '2026-12-13'],
+      ['Dec 3, 2025', '2025-12-03'],
+      ['DEC 20', '2025-12-20'],
+      ['T6 11/12', '2026-12-11'],
+      ['11/12/2026', '2026-12-11'],
+      ['20/12', '2025-12-20'],
+      ['Hôm qua', '2026-12-13'],
+      ['Yesterday 21:00', '2026-12-13'],
+      ['Hôm nay 20:15', '2026-12-14'],
+      ['Today', '2026-12-14'],
+      ['14:03', '2026-12-14'],
+      ['9:30 PM', '2026-12-14'],
+      ['', ''],
+      ['Active 1h ago', ''],
+      ['FRI SAT', ''],
+    ]
+    for (const [label, want] of cases) {
+      expect(resolveSentWords(label, now), label).toBe(want)
     }
   })
 })

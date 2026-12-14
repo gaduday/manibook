@@ -312,7 +312,7 @@ describe('ai extract', () => {
     ]
 
     for (const [respond, expectedKind] of cases) {
-      const fakeFetch = vi.fn<typeof fetch>().mockImplementationOnce(respond)
+      const fakeFetch = vi.fn<typeof fetch>().mockImplementation(respond)
 
       let caught: unknown
       try {
@@ -328,12 +328,14 @@ describe('ai extract', () => {
       const err = caught as ExtractError
       expect(err.kind).toBe(expectedKind)
       expect(err.message).toBe(extractErrorMessage(expectedKind))
+      // Only an unreadable reply is retried, once.
+      expect(fakeFetch).toHaveBeenCalledTimes(expectedKind === 'bad-response' ? 2 : 1)
     }
   })
 
-  it('BE-T8: documents phone, services, otherService, all six service ids, and a 12-key example JSON in EXTRACT_SYSTEM_PROMPT', () => {
+  it('BE-T8: documents phone, services, otherService, all six service ids, and a 14-key example JSON in EXTRACT_SYSTEM_PROMPT', () => {
     expect(EXTRACT_SYSTEM_PROMPT).toContain(
-      'name, network, handle, phone, dateText, sentDate, date, timeText, time, services, otherService, note',
+      'name, network, handle, phone, dateText, sentText, sentDate, date, timeText, time, services, otherService, note, screen',
     )
 
     const servicesInstruction = EXTRACT_SYSTEM_PROMPT.match(
@@ -352,7 +354,7 @@ describe('ai extract', () => {
       expect(servicesInstruction![1]).toMatch(new RegExp(`\\b${id}\\b`))
     }
 
-    const match = EXTRACT_SYSTEM_PROMPT.match(/Example JSON:\s*(\{[\s\S]*?\})/)
+    const match = EXTRACT_SYSTEM_PROMPT.match(/Example JSON:\s*(\{.*\})\s*$/)
     expect(match).not.toBeNull()
     const example = JSON.parse(match![1]) as Record<string, unknown>
     expect(Object.keys(example).sort()).toEqual([
@@ -364,7 +366,9 @@ describe('ai extract', () => {
       'note',
       'otherService',
       'phone',
+      'screen',
       'sentDate',
+      'sentText',
       'services',
       'time',
       'timeText',
@@ -512,11 +516,15 @@ describe('ai extract', () => {
       name: 'Lan', phone: '', network: 'other' as const, handle: '', date: '2026-12-18', time: '03:00',
       services: [], otherService: '', note: 'Gel',
     }
-    const reply = (over: Partial<{ dateText: string; timeText: string; sentDate: string; note: string; date: string }>) => ({
+    const reply = (
+      over: Partial<{ dateText: string; timeText: string; sentText: string; sentDate: string; note: string; date: string }>,
+    ) => ({
       draft: { ...base, ...(over.note !== undefined ? { note: over.note } : {}), ...(over.date !== undefined ? { date: over.date } : {}) },
       dateText: over.dateText ?? '',
       timeText: over.timeText ?? '',
+      sentText: over.sentText ?? '',
       sentDate: over.sentDate ?? '',
+      screen: null,
     })
     const finish = (r: ReturnType<typeof reply>) => finishDraft(r, { now, text: '', hasImages: true })
 
@@ -538,6 +546,11 @@ describe('ai extract', () => {
     // A sent date in the future or over a month old is ignored.
     expect(finish(reply({ dateText: 'mai', sentDate: '2026-12-20' }))).toMatchObject({ date: '2026-12-15' })
     expect(finish(reply({ dateText: 'mai', sentDate: '2026-10-01' }))).toMatchObject({ date: '2026-12-15' })
+    // The date label above the message wins over the AI's sentDate.
+    expect(finish(reply({ dateText: 'thứ 2 tuần sau', sentText: 'FRI AT 18:40', sentDate: '2026-12-14' }))).toMatchObject({
+      date: '2026-12-14',
+    })
+    expect(finish(reply({ dateText: 'mai', sentText: 'Hôm qua' }))).toMatchObject({ date: '2026-12-14' })
   })
 
   it('AD-T16: referenceDay and phoneAppearsIn', () => {
@@ -620,5 +633,33 @@ describe('ai extract', () => {
       .mockResolvedValueOnce(new Response('busy', { status: 503 }))
     expect((await run(flaky, '', [img])).date).toBe('2027-02-07')
     expect(flaky).toHaveBeenCalledTimes(2)
+  })
+
+  it('NW-T6: extractBooking returns the app from the screen layout, not the AI guess', async () => {
+    const now = new Date(2026, 11, 14, 14, 55)
+    const reply = {
+      name: 'Mầm Đậu', network: 'instagram', handle: 'dream.bean_', date: '', time: '',
+      screen: { title: 'dream.bean_', subtitle: 'Mầm Đậu', headerButtons: ['menu'], inputText: 'Message...', leftOfInput: 'plus', followButton: false },
+    }
+    const fakeFetch = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(reply) } }] }), { status: 200 }),
+    )
+    const draft = await extractBooking(
+      { images: [{ mediaType: 'image/jpeg', data: 'AAA' }], text: '', apiKey: 'sk', now, timeZone: 'Asia/Ho_Chi_Minh' },
+      fakeFetch,
+    )
+    expect(draft.network).toBe('threads')
+    expect(draft.handle).toBe('dream.bean_')
+  })
+
+  it('NW-T7: a blank reply is retried once and the retry answer is used', async () => {
+    const ok = { name: 'Lan', network: 'zalo', date: '2026-12-20', time: '' }
+    const fakeFetch = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content: '   ' } }] }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(ok) } }] }), { status: 200 }))
+    const draft = await extractBooking({ images: [], text: 'Lan 20/12', apiKey: 'sk' }, fakeFetch)
+    expect(fakeFetch).toHaveBeenCalledTimes(2)
+    expect(draft).toMatchObject({ name: 'Lan', network: 'zalo', date: '2026-12-20' })
   })
 })
