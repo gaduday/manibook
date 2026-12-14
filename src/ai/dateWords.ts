@@ -190,8 +190,12 @@ const TIME_RE =
   /\b(\d{1,2})\s*(?:(?:h|g|gio)(?![a-z])\s*(\d{2}|ruoi|kem\s*\d{1,2})?|:(\d{2})|\s+ruoi)(?![\d/])/g
 const HOUR_WITH_PART_RE = /\b(\d{1,2})\s+(?=(sang|trua|chieu|toi|dem)\b)/g
 
-/** Resolves the words for the agreed start time to 24-hour HH:mm, or null. */
-export function resolveTimeWords(text: string): string | null {
+/**
+ * Resolves the words for the agreed start time to 24-hour HH:mm, or null.
+ * `dayPart` ("sáng", "trưa", "chiều", "tối") is the part of day from earlier
+ * messages, used when the agreed words have none ("8h tối?" → "9h được không").
+ */
+export function resolveTimeWords(text: string, dayPart = ''): string | null {
   const folded = normalizeText(text)
   if (!folded) return null
   // A range or a choice ("2-3h", "2h hoặc 3h") is not one agreed time.
@@ -218,7 +222,9 @@ export function resolveTimeWords(text: string): string | null {
   }
   if (hour < 0 || hour > 23 || minute > 59) return null
 
-  const part = folded.match(/\b(sang|trua|chieu|toi|dem)\b/)?.[1]
+  const part =
+    folded.match(/\b(sang|trua|chieu|toi|dem)\b/)?.[1] ??
+    normalizeText(dayPart).match(/^(sang|trua|chieu|toi|dem)$/)?.[1]
   if (hour < 13) {
     if (part === 'chieu' || part === 'toi' || part === 'dem') {
       if (hour === 12 || hour === 0) return null

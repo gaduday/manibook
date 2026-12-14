@@ -15,7 +15,7 @@ import {
 } from './dateWords'
 import { holidayCalendar, mentionsHoliday } from './holidays'
 import type { ImageInput } from './image'
-import { type ScreenFacts, decideNetwork, readScreenFacts } from './network'
+import { type ScreenFacts, decideNetwork, looksLikeUsername, readScreenFacts } from './network'
 
 export const DEEPSEEK_URL = 'https://api.deepseek.com/chat/completions'
 export const DEEPSEEK_MODEL = 'deepseek-flash'
@@ -24,7 +24,7 @@ export const REQUEST_TIMEOUT_MS = 90_000
 const NETWORK_ID_LIST = NETWORKS.map((n) => n.id).join(', ')
 
 export const EXTRACT_SYSTEM_PROMPT = `You read screenshots and pasted text of a chat between a nail and lash salon and a client, and extract one appointment booking.
-Return only a JSON object with exactly these keys: name, network, handle, phone, dateText, sentText, sentDate, date, timeText, time, services, otherService, note, screen. services is an array of strings, screen is an object or null, all other values are strings.
+Return only a JSON object with exactly these keys: name, network, handle, phone, dateText, sentText, sentDate, date, timeText, dayPart, time, services, otherService, note, screen. services is an array of strings, screen is an object or null, all other values are strings.
 - name: the client's name as shown in the chat (profile name or how they sign). Never the salon's name.
 - network: where the chat happened. Must be one of: ${NETWORK_ID_LIST}. Screenshots rarely show the app's name, so judge from the layout: Messenger (facebook) has "Aa" in the message box and "Active … ago"; Instagram has the name above the username, call and video buttons, and a camera button left of "Message..."; Threads has the username above the name, only a ⋯ menu, and "+" left of "Message..."; TikTok has a "Follow" button or "following · followers" and nothing left of "Message..."; Zalo has "Tin nhắn" in the box, "Truy cập …" or "Vừa mới truy cập", and a ≡ list button. Also WhatsApp, iMessage or SMS = sms, a call log = phone. Without a screenshot, judge from the text. Use "other" if unsure.
 - handle: the client's username, profile link, or phone number if visible, else "".
@@ -42,7 +42,8 @@ Return only a JSON object with exactly these keys: name, network, handle, phone,
   - A count from a holiday needs a number and starts from the holiday's main day (mùng 1 for Tết): "trước Tết 2 ngày" is 2 days before mùng 1. Use the holiday list when one is given.
   - If the day changed during the chat, use the last day both sides agreed on.
 - timeText: the words from the chat, copied as written, for the agreed start time (for example "3h chiều", "10h sáng", "5 giờ rưỡi"), else "".
-- time: the start time as 24-hour HH:mm, else "". "sáng" is morning; "trưa" is around noon (1h trưa = 13:00); "chiều" and "tối" are afternoon and evening (3h chiều = 15:00, 7h tối = 19:00); "rưỡi" is half past. Without sáng, chiều or tối, pick the hour inside salon hours 08:00–21:00 (3h = 15:00, 9h = 09:00).
+- dayPart: the part of day for the agreed time — "sáng", "trưa", "chiều" or "tối" — from the agreed time words or, when they have none, from earlier messages about this booking (the client asked "8h tối", then "9h" was agreed → "tối"); else "".
+- time: the start time as 24-hour HH:mm, else "". Use dayPart when the agreed words have no part of day. "sáng" is morning; "trưa" is around noon (1h trưa = 13:00); "chiều" and "tối" are afternoon and evening (3h chiều = 15:00, 7h tối = 19:00); "rưỡi" is half past. Without sáng, chiều or tối, pick the hour inside salon hours 08:00–21:00 (3h = 15:00, 9h = 09:00).
 - services: an array of ids from natural (manicure on natural nails, "tay thật", "làm tay"), extensions ("tay úp", "úp móng", nail tips or extensions), pedicure ("chân", "móng chân"), lashLift ("uốn mi"), lashExtensions ("nối mi"), other (any other service); [] if unknown.
 - otherService: short text for a service not in the list, else "".
 - note: other details (color, shape, design, removal, number of people) in the chat's language, plus the client's words about the day when date is "". "" if none.
@@ -54,7 +55,7 @@ Return only a JSON object with exactly these keys: name, network, handle, phone,
   - "leftOfInput": the button just left of the message box: "camera", "plus", "emoji", "other", or "none".
   - "followButton": true when a "Follow" button or a "following · followers" line is shown, else false.
 If several times were discussed, use the one both sides agreed on last.
-Example JSON: {"name":"Lan","network":"instagram","handle":"@lan.nails","phone":"0912 345 678","dateText":"thứ 7 tuần sau","sentText":"","sentDate":"","date":"2026-12-26","timeText":"2h rưỡi chiều","time":"14:30","services":["natural","pedicure"],"otherService":"","note":"Gel, almond shape","screen":{"title":"Lan Nguyễn","subtitle":"lan.nails","headerButtons":["call","video"],"inputText":"Message...","leftOfInput":"camera","followButton":false}}`
+Example JSON: {"name":"Lan","network":"instagram","handle":"@lan.nails","phone":"0912 345 678","dateText":"thứ 7 tuần sau","sentText":"","sentDate":"","date":"2026-12-26","timeText":"2h rưỡi chiều","dayPart":"chiều","time":"14:30","services":["natural","pedicure"],"otherService":"","note":"Gel, almond shape","screen":{"title":"Lan Nguyễn","subtitle":"lan.nails","headerButtons":["call","video"],"inputText":"Message...","leftOfInput":"camera","followButton":false}}`
 
 export type ExtractErrorKind =
   | 'no-key'
@@ -196,6 +197,8 @@ export interface ExtractReply {
   draft: BookingInput
   dateText: string
   timeText: string
+  /** Part of day for the agreed time, from earlier messages when the time words have none. */
+  dayPart: string
   sentText: string
   sentDate: string
   screen: ScreenFacts | null
@@ -293,6 +296,7 @@ export function readExtractReply(body: unknown): ExtractReply {
     },
     dateText: trimString(obj.dateText),
     timeText: trimString(obj.timeText),
+    dayPart: trimString(obj.dayPart),
     sentText: trimString(obj.sentText),
     sentDate: isValidDate(rawSentDate) ? rawSentDate : '',
     screen: readScreenFacts(obj.screen),
@@ -329,13 +333,20 @@ export interface FinishDraftInput {
 
 /**
  * Applies the fixed rules on top of the AI's answer: the app from the screen
- * layout (`decideNetwork`), the day and time from their words
+ * layout (`decideNetwork`), an empty name from the chat header, the day and
+ * time from their words
  * (`resolveDateWords`, `resolveTimeWords`), no date for a deadline or rough
  * period, and no phone number that is not in pasted text.
  */
 export function finishDraft(reply: ExtractReply, { now, text, hasImages }: FinishDraftInput): BookingInput {
   const draft = { ...reply.draft }
   draft.network = decideNetwork(reply.screen, draft.network)
+  // The AI sometimes leaves out a name that does not look like a person's ("Clone").
+  // The chat header shows the client: on top, or under the username on Threads.
+  if (!draft.name && reply.screen) {
+    const header = draft.network === 'threads' ? reply.screen.subtitle : reply.screen.title
+    if (header && !looksLikeUsername(header)) draft.name = header
+  }
   const day = resolveDateWords(reply.dateText, sentDay(reply, now))
   if (day.kind === 'date') {
     draft.date = day.date
@@ -345,7 +356,7 @@ export function finishDraft(reply: ExtractReply, { now, text, hasImages }: Finis
       draft.note = draft.note ? `${draft.note}; ${reply.dateText}` : reply.dateText
     }
   }
-  const time = resolveTimeWords(reply.timeText)
+  const time = resolveTimeWords(reply.timeText, reply.dayPart)
   if (time) draft.time = time
   if (!hasImages && draft.phone && !phoneAppearsIn(draft.phone, text)) draft.phone = ''
   return draft

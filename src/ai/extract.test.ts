@@ -15,6 +15,7 @@ import {
   referenceDay,
   weekCalendar,
 } from './extract'
+import type { ScreenFacts } from './network'
 
 describe('ai extract', () => {
   it('DS-T1: builds DeepSeek request with images, text, thinking disabled, and JSON mode', () => {
@@ -333,9 +334,9 @@ describe('ai extract', () => {
     }
   })
 
-  it('BE-T8: documents phone, services, otherService, all six service ids, and a 14-key example JSON in EXTRACT_SYSTEM_PROMPT', () => {
+  it('BE-T8: documents phone, services, otherService, all six service ids, and a 15-key example JSON in EXTRACT_SYSTEM_PROMPT', () => {
     expect(EXTRACT_SYSTEM_PROMPT).toContain(
-      'name, network, handle, phone, dateText, sentText, sentDate, date, timeText, time, services, otherService, note, screen',
+      'name, network, handle, phone, dateText, sentText, sentDate, date, timeText, dayPart, time, services, otherService, note, screen',
     )
 
     const servicesInstruction = EXTRACT_SYSTEM_PROMPT.match(
@@ -360,6 +361,7 @@ describe('ai extract', () => {
     expect(Object.keys(example).sort()).toEqual([
       'date',
       'dateText',
+      'dayPart',
       'handle',
       'name',
       'network',
@@ -522,6 +524,7 @@ describe('ai extract', () => {
       draft: { ...base, ...(over.note !== undefined ? { note: over.note } : {}), ...(over.date !== undefined ? { date: over.date } : {}) },
       dateText: over.dateText ?? '',
       timeText: over.timeText ?? '',
+      dayPart: '',
       sentText: over.sentText ?? '',
       sentDate: over.sentDate ?? '',
       screen: null,
@@ -661,5 +664,47 @@ describe('ai extract', () => {
     const draft = await extractBooking({ images: [], text: 'Lan 20/12', apiKey: 'sk' }, fakeFetch)
     expect(fakeFetch).toHaveBeenCalledTimes(2)
     expect(draft).toMatchObject({ name: 'Lan', network: 'zalo', date: '2026-12-20' })
+  })
+
+  it('FX-T1: an evening hour agreed later keeps "tối" from the earlier message', async () => {
+    const now = new Date(2026, 11, 14, 15, 35)
+    const reply = {
+      name: 'Clone', network: 'zalo', phone: '0848121025', handle: '0848121025',
+      dateText: 'thứ 5 tuần sau', sentText: '15:33 Hôm nay', timeText: '9h', dayPart: 'tối', time: '09:00',
+      services: ['lashExtensions'],
+    }
+    const fakeFetch = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(reply) } }] }), { status: 200 }),
+    )
+    const draft = await extractBooking(
+      { images: [{ mediaType: 'image/jpeg', data: 'AAA' }], text: '', apiKey: 'sk', now, timeZone: 'Asia/Ho_Chi_Minh' },
+      fakeFetch,
+    )
+    expect(draft).toMatchObject({ date: '2026-12-24', time: '21:00', phone: '0848121025', network: 'zalo' })
+  })
+
+  it('FX-T2: an empty name is taken from the chat header', () => {
+    const now = new Date(2026, 11, 14, 15, 35)
+    const base = {
+      name: '', phone: '', network: 'zalo' as const, handle: '', date: '', time: '',
+      services: [], otherService: '', note: '',
+    }
+    const facts = (title: string, subtitle = ''): ScreenFacts => ({
+      title, subtitle, headerButtons: [], inputText: '', leftOfInput: 'none', followButton: false,
+    })
+    const finish = (name: string, screen: ScreenFacts | null, network = 'zalo' as const) =>
+      finishDraft(
+        { draft: { ...base, name, network }, dateText: '', timeText: '', dayPart: '', sentText: '', sentDate: '', screen },
+        { now, text: '', hasImages: true },
+      ).name
+    // Zalo / Messenger / Instagram / TikTok: the header title is the client's name.
+    expect(finish('', { ...facts('Clone'), inputText: 'Tin nhắn' })).toBe('Clone')
+    expect(finish('', { ...facts('Mầm Đậu', 'dream.bean_'), leftOfInput: 'camera' })).toBe('Mầm Đậu')
+    // Threads: the username is on top and the name under it.
+    expect(finish('', { ...facts('dream.bean_', 'Mầm Đậu'), leftOfInput: 'plus', inputText: 'Message...' })).toBe('Mầm Đậu')
+    // The AI's own name stays; no header, or only a username, gives no name.
+    expect(finish('Hoa', facts('Clone'))).toBe('Hoa')
+    expect(finish('', null)).toBe('')
+    expect(finish('', facts('dream.bean_'))).toBe('')
   })
 })

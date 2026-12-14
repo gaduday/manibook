@@ -182,3 +182,19 @@ describe('resolveSentWords', () => {
     }
   })
 })
+
+describe('resolveTimeWords with the part of day from earlier messages', () => {
+  it('AD-T20: an agreed hour with no sáng/chiều/tối takes the part of day from the chat', () => {
+    // Client: "8h tối"; salon: "8h chị bận rồi, 9h được không em"; client: "được ạ".
+    expect(resolveTimeWords('9h', 'tối')).toBe('21:00')
+    expect(resolveTimeWords('9h', 'toi')).toBe('21:00')
+    expect(resolveTimeWords('2 rưỡi', 'chiều')).toBe('14:30')
+    expect(resolveTimeWords('11h', 'trưa')).toBe('11:00')
+    // The agreed words' own part of day wins.
+    expect(resolveTimeWords('9h sáng', 'tối')).toBe('09:00')
+    // Unknown or empty part of day: salon hours as before.
+    expect(resolveTimeWords('9h', '')).toBe('09:00')
+    expect(resolveTimeWords('9h', 'later')).toBe('09:00')
+    expect(resolveTimeWords('3h')).toBe('15:00')
+  })
+})

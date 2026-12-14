@@ -21,10 +21,12 @@
   {"id": "E20", "now": "2027-01-20T10:00", "text": "Sau Tết em qua làm mi nha chị", "expect": {"date": ""}},
   {"id": "E21", "now": "2026-12-14T20:15", "text": "Khách: Tuần sau em qua làm chân nha chị\nTiệm: Ok em báo ngày giờ nha", "expect": {"date": ""}},
   {"id": "E22", "now": "2026-12-18T15:00", "text": "Thứ 2 tuần sau em qua lúc 1h trưa nha chị", "expect": {"date": "2026-12-21", "time": "13:00"}},
+  {"id": "E23", "now": "2026-12-14T15:35", "text": "Khách: cho em đặt lịch nối mi thứ 5 tuần sau 8h tối ạ\nTiệm: 8h chị bận rồi, 9h được không em\nKhách: được ạ", "expect": {"date": "2026-12-24", "time": "21:00", "services": ["lashExtensions"]}},
   {"id": "S1", "now": "2026-12-14T20:15", "image": "shots/s1-threads-this-saturday.png", "expect": {"name": "Thảo Vy", "network": "threads", "date": "2026-12-19", "time": "15:00", "phoneDigitsEnd": "938214567", "services": ["extensions", "lashExtensions"]}},
   {"id": "S2", "now": "2026-12-14T20:15", "image": "shots/s2-sent-friday-next-monday.png", "expect": {"network": "facebook", "date": "2026-12-14", "time": "11:00", "services": ["pedicure"]}},
   {"id": "S3", "now": "2026-12-14T20:15", "image": "shots/s3-deadline-then-agreed.png", "expect": {"network": "instagram", "date": "2027-04-27", "time": "15:00", "services": ["lashExtensions"]}},
   {"id": "S4", "now": "2026-12-14T20:15", "image": "shots/s4-monday-week-after-next.png", "expect": {"network": "zalo", "date": "2026-12-28", "time": "10:00", "phoneDigitsEnd": "907556123", "services": ["natural"]}},
   {"id": "S5", "now": "2027-01-20T09:30", "image": "shots/s5-28-tet.png", "expect": {"network": "facebook", "date": "2027-02-04", "time": "10:00", "services": ["extensions"]}},
-  {"id": "S6", "now": "2026-12-14T20:15", "image": "shots/s6-tiktok-next-thursday.png", "expect": {"name": "Lily Trần", "network": "tiktok", "date": "2026-12-24", "time": "18:00", "services": ["lashExtensions"]}}
+  {"id": "S6", "now": "2026-12-14T20:15", "image": "shots/s6-tiktok-next-thursday.png", "expect": {"name": "Lily Trần", "network": "tiktok", "date": "2026-12-24", "time": "18:00", "services": ["lashExtensions"]}},
+  {"id": "S7", "now": "2026-12-14T15:35", "image": "shots/s7-zalo-evening-context.png", "expect": {"name": "Sushi", "network": "zalo", "date": "2026-12-24", "time": "21:00", "phoneDigitsEnd": "912777345", "services": ["lashExtensions"]}}
 ]
