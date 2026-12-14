@@ -8,12 +8,14 @@ import type { BookingInput } from '../lib/types'
 import {
   addDays,
   resolveDateWords,
+  resolveSentWords,
   resolveTimeWords,
   startOfDay,
   weekIndex,
 } from './dateWords'
 import { holidayCalendar, mentionsHoliday } from './holidays'
 import type { ImageInput } from './image'
+import { type ScreenFacts, decideNetwork, readScreenFacts } from './network'
 
 export const DEEPSEEK_URL = 'https://api.deepseek.com/chat/completions'
 export const DEEPSEEK_MODEL = 'deepseek-flash'
@@ -22,13 +24,14 @@ export const REQUEST_TIMEOUT_MS = 90_000
 const NETWORK_ID_LIST = NETWORKS.map((n) => n.id).join(', ')
 
 export const EXTRACT_SYSTEM_PROMPT = `You read screenshots and pasted text of a chat between a nail and lash salon and a client, and extract one appointment booking.
-Return only a JSON object with exactly these keys: name, network, handle, phone, dateText, sentDate, date, timeText, time, services, otherService, note. services is an array of strings; all other values are strings.
+Return only a JSON object with exactly these keys: name, network, handle, phone, dateText, sentText, sentDate, date, timeText, time, services, otherService, note, screen. services is an array of strings, screen is an object or null, all other values are strings.
 - name: the client's name as shown in the chat (profile name or how they sign). Never the salon's name.
-- network: where the chat happened. Must be one of: ${NETWORK_ID_LIST}. Judge from the app's look in the screenshot (Messenger = facebook, Instagram, Threads, TikTok, Zalo, WhatsApp, iMessage or SMS = sms, a call log = phone) or from the text. Use "other" if unsure.
+- network: where the chat happened. Must be one of: ${NETWORK_ID_LIST}. Screenshots rarely show the app's name, so judge from the layout: Messenger (facebook) has "Aa" in the message box and "Active … ago"; Instagram has the name above the username, call and video buttons, and a camera button left of "Message..."; Threads has the username above the name, only a ⋯ menu, and "+" left of "Message..."; TikTok has a "Follow" button or "following · followers" and nothing left of "Message..."; Zalo has "Tin nhắn" in the box, "Truy cập …" or "Vừa mới truy cập", and a ≡ list button. Also WhatsApp, iMessage or SMS = sms, a call log = phone. Without a screenshot, judge from the text. Use "other" if unsure.
 - handle: the client's username, profile link, or phone number if visible, else "".
 - phone: the client's phone number exactly as written in the chat, else "". Copy the digits; never guess, complete or invent a number. A Zalo, WhatsApp, or SMS phone may also be the handle.
 - dateText: the words from the chat, copied as written, for the appointment day both sides agreed on last (for example "thứ 6 tuần sau", "mai", "27/4", "28 Tết"), else "". Never a deadline, a rough period, or a day that was turned down.
-- sentDate: the date (YYYY-MM-DD) the message holding dateText was sent, only when the screenshot shows it (a header such as "T6 11/12" or "Hôm qua"), else "".
+- sentText: the date label shown above the message holding dateText (for example "FRI AT 18:40", "T6 11/12", "Hôm qua", "DEC 13 AT 13:35", "14:03"), copied as written, else "".
+- sentDate: the date (YYYY-MM-DD) that label stands for, else "".
 - date: the appointment date as YYYY-MM-DD, else "". Look days up in the calendar given with the chat; do not count weekdays yourself.
   - A week runs from Thứ 2 (Monday) to Chủ nhật (Sunday).
   - "thứ X" or "thứ X này": that day in the current week, or next week's if it has passed. "thứ X tuần sau": that day next week. "thứ X tuần sau nữa": that day in the week after next.
@@ -43,8 +46,15 @@ Return only a JSON object with exactly these keys: name, network, handle, phone,
 - services: an array of ids from natural (manicure on natural nails, "tay thật", "làm tay"), extensions ("tay úp", "úp móng", nail tips or extensions), pedicure ("chân", "móng chân"), lashLift ("uốn mi"), lashExtensions ("nối mi"), other (any other service); [] if unknown.
 - otherService: short text for a service not in the list, else "".
 - note: other details (color, shape, design, removal, number of people) in the chat's language, plus the client's words about the day when date is "". "" if none.
+- screen: the chat screen exactly as seen, or null when there is no screenshot:
+  - "title": the larger text on the first line of the header, copied as written.
+  - "subtitle": the smaller text on the line under it, copied as written, else "".
+  - "headerButtons": the icons at the top right, from "call", "video", "menu" (three dots), "list" (three lines), "info", "other".
+  - "inputText": the placeholder text in the message box (for example "Aa", "Message...", "Tin nhắn"), else "".
+  - "leftOfInput": the button just left of the message box: "camera", "plus", "emoji", "other", or "none".
+  - "followButton": true when a "Follow" button or a "following · followers" line is shown, else false.
 If several times were discussed, use the one both sides agreed on last.
-Example JSON: {"name":"Lan","network":"instagram","handle":"@lan.nails","phone":"0912 345 678","dateText":"thứ 7 tuần sau","sentDate":"","date":"2026-12-26","timeText":"2h rưỡi chiều","time":"14:30","services":["natural","pedicure"],"otherService":"","note":"Gel, almond shape"}`
+Example JSON: {"name":"Lan","network":"instagram","handle":"@lan.nails","phone":"0912 345 678","dateText":"thứ 7 tuần sau","sentText":"","sentDate":"","date":"2026-12-26","timeText":"2h rưỡi chiều","time":"14:30","services":["natural","pedicure"],"otherService":"","note":"Gel, almond shape","screen":{"title":"Lan Nguyễn","subtitle":"lan.nails","headerButtons":["call","video"],"inputText":"Message...","leftOfInput":"camera","followButton":false}}`
 
 export type ExtractErrorKind =
   | 'no-key'
@@ -186,7 +196,9 @@ export interface ExtractReply {
   draft: BookingInput
   dateText: string
   timeText: string
+  sentText: string
   sentDate: string
+  screen: ScreenFacts | null
 }
 
 export function parseExtractResponse(body: unknown): BookingInput {
@@ -281,8 +293,15 @@ export function readExtractReply(body: unknown): ExtractReply {
     },
     dateText: trimString(obj.dateText),
     timeText: trimString(obj.timeText),
+    sentText: trimString(obj.sentText),
     sentDate: isValidDate(rawSentDate) ? rawSentDate : '',
+    screen: readScreenFacts(obj.screen),
   }
+}
+
+/** The day the date words were written: from the date label (`resolveSentWords`), else the AI's sentDate. */
+export function sentDay(reply: Pick<ExtractReply, 'sentText' | 'sentDate'>, now: Date): Date {
+  return referenceDay(resolveSentWords(reply.sentText, now) || reply.sentDate, now)
 }
 
 /** The day the date words were written: the AI's sentDate if it is within the last 31 days, else today. */
@@ -309,13 +328,15 @@ export interface FinishDraftInput {
 }
 
 /**
- * Applies the fixed rules on top of the AI's answer: the day and time from
- * their words (`resolveDateWords`, `resolveTimeWords`), no date for a deadline
- * or rough period, and no phone number that is not in pasted text.
+ * Applies the fixed rules on top of the AI's answer: the app from the screen
+ * layout (`decideNetwork`), the day and time from their words
+ * (`resolveDateWords`, `resolveTimeWords`), no date for a deadline or rough
+ * period, and no phone number that is not in pasted text.
  */
 export function finishDraft(reply: ExtractReply, { now, text, hasImages }: FinishDraftInput): BookingInput {
   const draft = { ...reply.draft }
-  const day = resolveDateWords(reply.dateText, referenceDay(reply.sentDate, now))
+  draft.network = decideNetwork(reply.screen, draft.network)
+  const day = resolveDateWords(reply.dateText, sentDay(reply, now))
   if (day.kind === 'date') {
     draft.date = day.date
   } else if (day.kind === 'vague') {
@@ -365,15 +386,25 @@ export async function extractBooking(
 
   try {
     const holidayInText = mentionsHoliday(text)
-    const ask = (holidays?: string[]) =>
-      requestReply(buildExtractRequest({ images, text, now, timeZone, holidays }), trimmedKey, fetchImpl)
+    const ask = async (holidays?: string[]) => {
+      const body = buildExtractRequest({ images, text, now, timeZone, holidays })
+      try {
+        return await requestReply(body, trimmedKey, fetchImpl)
+      } catch (err) {
+        // JSON mode sometimes returns a blank reply; one retry usually fixes it.
+        if (err instanceof ExtractError && err.kind === 'bad-response') {
+          return requestReply(body, trimmedKey, fetchImpl)
+        }
+        throw err
+      }
+    }
 
     let reply = await ask(holidayInText ? holidayCalendar(now) : undefined)
     // The day is tied to a holiday seen only in a screenshot: ask again with the holiday list.
     if (
       !holidayInText &&
       mentionsHoliday(reply.dateText) &&
-      resolveDateWords(reply.dateText, referenceDay(reply.sentDate, now)).kind === 'unknown'
+      resolveDateWords(reply.dateText, sentDay(reply, now)).kind === 'unknown'
     ) {
       try {
         reply = await ask(holidayCalendar(now))
