@@ -16,6 +16,8 @@ Bookings are stored only on your phone in IndexedDB — there is no backend serv
 > 2. Remove the old icon from your Home Screen.
 > 3. Add **Béa** to your Home Screen again from Safari.
 > 4. Open the new **Béa** app and restore your bookings with **Settings → Restore from backup**.
+>
+> **Moving from the old GitHub address:** the app moved to `https://bobeo.app`. Follow the same four steps, adding the app from `https://bobeo.app`. The new app also needs your DeepSeek API key again (see below).
 
 ## Set up your DeepSeek API key
 
