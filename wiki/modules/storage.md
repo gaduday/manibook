@@ -11,10 +11,10 @@ Bookings in IndexedDB through Dexie. Settings in `localStorage`. Backup and rest
   - `updateBooking`: read + put inside one `db.transaction('rw', ...)`, keeps `createdAt`, throws `Booking not found`.
   - `deleteBooking`, `getBooking`, `listBookings` (ordered by `start`). Reads pass through `withBookingDefaults`, so records saved before 2026-12-13 (no `phone`/`services`/`otherService`) come back with `''`/`[]`/`''`. No Dexie version bump: the new fields are not indexed.
 - `src/db/backup.ts`:
-  - `exportBackup`: `{ app: 'manibook', version: 1, exportedAt, bookings }`, pretty JSON. Bookings only, never settings or the API key.
+  - `exportBackup`: `{ app: 'manibook', version: 1, exportedAt, bookings }`, pretty JSON. Bookings only, never settings or the API keys.
   - `parseBackup`: throws `BackupError('not-json')` or `BackupError('not-backup')`. Cleans each record with `sanitizeBooking`; bad records count as `skipped`.
   - `importBackup`: upsert by id in one transaction, returns `{ added, updated, skipped }`.
-- `src/settings.ts`: keys `manibook.deepseekApiKey`, `manibook.language` (`en`/`vi`; default `vi` when `navigator.language` starts with `vi`, else `en`), `manibook.theme` (`auto`/`light`/`dark`, default `auto`), `manibook.lastBackupAt`. Reads fall back to defaults; writes return `false` on an invalid value or when storage throws. `subscribeSettings(listener)` fires after each successful language/theme save.
+- `src/settings.ts`: keys `manibook.geminiApiKey` and `manibook.deepseekApiKey` (`getApiKey(ai)`, `saveApiKey(ai, key)`), `manibook.mainAi` (`gemini`/`deepseek`, default `gemini`; `getAiKeys()` lists both AIs, main first), `manibook.language` (`en`/`vi`; default `vi` when `navigator.language` starts with `vi`, else `en`), `manibook.theme` (`auto`/`light`/`dark`, default `auto`), `manibook.lastBackupAt`. Reads fall back to defaults; writes return `false` on an invalid value or when storage throws. `subscribeSettings(listener)` fires after each successful language/theme save.
   - The old Claude keys `manibook.apiKey` and `manibook.model` are ignored.
 
 ## Booking record (`src/lib/types.ts:Booking`)

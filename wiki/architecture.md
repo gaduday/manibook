@@ -8,9 +8,9 @@ Single-page React app, static files only. All state lives in the browser of one 
 |---|---|---|
 | `src/lib/` | Pure logic: types, networks, datetime, search, group, merge, ics, files, router | nothing app-level |
 | `src/db/` | Dexie database, booking CRUD, backup/restore | `src/lib/` |
-| `src/ai/` | Image resizing, DeepSeek request/response | `src/lib/`, `src/i18n/strings.ts` |
+| `src/ai/` | Image resizing, Gemini and DeepSeek requests, backup AI, rules on the answer | `src/lib/`, `src/i18n/strings.ts` |
 | `src/i18n/` | `strings.ts` (all UI texts, en + vi), `useT.ts` (hooks) | `src/settings.ts` |
-| `src/settings.ts` | DeepSeek key, language, theme, last-backup time in `localStorage`; change listeners | `src/i18n/strings.ts` (types) |
+| `src/settings.ts` | AI keys, main AI, language, theme, last-backup time in `localStorage`; change listeners | `src/i18n/strings.ts` (types) |
 | `src/components/` | `BookingForm`, `AiImportPanel` | all of the above |
 | `src/screens/` | `BookingList`, `BookingEditor`, `Settings` | all of the above |
 | `src/App.tsx` | Picks a screen from `useRoute()` | screens |
@@ -30,13 +30,13 @@ Hash routing avoids 404s on GitHub Pages, which has no SPA rewrite.
 ## Data flow
 
 1. Create/edit: `BookingForm` edits a `BookingInput` (`src/lib/types.ts`) → `createBooking` / `updateBooking` (`src/db/bookings.ts`) → stored `Booking` with `start = "YYYY-MM-DDTHH:mm"`.
-2. AI fill: `AiImportPanel` → `prepareImage` (`src/ai/image.ts`) → `extractBooking` (`src/ai/extract.ts`, DeepSeek) → `BookingInput` draft → `mergeDraft` (`src/lib/merge.ts`) into the latest form, changed fields highlighted. Nothing is saved until the user taps Save.
+2. AI fill: `AiImportPanel` → `prepareImage` (`src/ai/image.ts`) → `extractWithBackup` (`src/ai/extract.ts`: main AI, then the other one if it fails) → `BookingInput` draft → `mergeDraft` (`src/lib/merge.ts`) into the latest form, changed fields highlighted. Nothing is saved until the user taps Save.
 3. Calendar: `buildIcs` (`src/lib/ics.ts`) → `downloadFile` (`src/lib/files.ts`) → iOS opens the `.ics`.
 4. Backup: `exportBackup` (`src/db/backup.ts`) → `deliverFile` (share sheet or download). Restore: file input → `parseBackup` → confirm → `importBackup` (upsert by id).
 
 ## External services
 
-- DeepSeek API (`https://api.deepseek.com/chat/completions`), called from the browser with `fetch`; CORS is allowed. The key is the user's own and stays in `localStorage` (`src/settings.ts`). Screenshots and chat text go to DeepSeek only when the user taps Fill form.
+- Gemini API (`https://generativelanguage.googleapis.com/v1beta/models/gemini-helium:generateContent`) and DeepSeek API (`https://api.deepseek.com/chat/completions`), called from the browser with `fetch`; both allow CORS. The keys are the user's own and stay in `localStorage` (`src/settings.ts`). Screenshots and chat text go to an AI only when the user taps Fill form: to the main AI, and to the backup only if the main one fails.
 - Message/Call links open other apps (Instagram, Messenger, Zalo, WhatsApp, `tel:`, `sms:`), built by `src/lib/contact.ts`.
 - GitHub Pages hosts the build. No other network calls.
 

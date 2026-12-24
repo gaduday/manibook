@@ -114,3 +114,17 @@ Bug from a chat screenshot: the client asked for an evening hour, the salon offe
 Lessons:
 
 - Time words must be read with the chat's context: the part of day is often only in an earlier message. Recorded in [[modules/ai-import]] → Traps.
+
+## 2026-12-24 · gemini · branch `agent/gemini`
+
+Added Gemini Helium as the main AI with DeepSeek as the backup, a "Main AI" setting and a key per AI. The user chose the models and the backup, and asked for recognition to be as accurate as possible, so the test set got 14 harder chats. They exposed two bugs in the code rules, both fixed: a weekday agreed after "tuần sau" landed in this week, and Vietnamese SMS was labelled Zalo.
+
+- Files: new `src/lib/ai.ts`, `src/ai/provider.ts`, `gemini.ts`, `deepseek.ts`, `errors.ts`; changed `src/ai/extract.ts`, `dateWords.ts`, `network.ts`, `src/settings.ts`, Settings, the import panel, the booking editor, strings, `scripts/eval-ai/` (both AIs, parallel runs, 8 new screenshots).
+- Tests: 143 in 28 files. `npm run check` passes. Scores: [[modules/ai-import]] → Measured (2026-12-24).
+- Checked live: a wrong Gemini key switches to DeepSeek and the other way round; the 6 real screenshots 18/18 on each AI.
+- Not checked on the iPhone yet.
+
+Lessons:
+
+- A test set at 100% proves little: harder chats found two bugs at once. Recorded in [[testing]] → AI test set.
+- The fill message was scrolled under the top bar and never seen; phone-size screenshots after the action showed it. Recorded in [[modules/ui]].

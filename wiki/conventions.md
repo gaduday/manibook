@@ -12,15 +12,15 @@ Standards the reviewer enforces, with the file that shows each pattern.
 
 ## Errors
 
-- Typed errors: an `Error` subclass with a `kind` string union (`ExtractError` in `src/ai/extract.ts`, `BackupError` in `src/db/backup.ts`).
-- One map from kind to user text, per language (`STRINGS[lang].extractErrors`, read through `extractErrorMessage(kind, lang)` in `src/ai/extract.ts`). Messages are short and say what to do next.
+- Typed errors: an `Error` subclass with a `kind` string union (`ExtractError` in `src/ai/errors.ts`, `BackupError` in `src/db/backup.ts`).
+- One map from kind to user text, per language (`STRINGS[lang].extractErrors`, functions of the AI's label and site, read through `extractErrorMessage(err, lang)` in `src/ai/errors.ts`). Messages are short and say what to do next.
 - A failure after a successful save must not lose the save or block navigation (`handleSave` in `src/screens/BookingEditor.tsx`).
 
 ## Untrusted input
 
 - AI replies and backup files are cleaned field by field, never trusted as `Booking`:
   - unknown network → `'other'` (`isNetworkId` in `src/lib/networks.ts`)
-  - AI: invalid date or time → `''` (`parseExtractResponse`)
+  - AI: invalid date or time → `''` (`parseReply`)
   - backup: invalid record → skipped and counted (`sanitizeBooking`)
 - Links built from a handle go only through `contactLink` (`src/lib/contact.ts`), which emits only http(s), `tel:`, `sms:` and known chat hosts.
 - Ids from outside must match `/^[A-Za-z0-9_-]{1,64}$/` (`src/db/backup.ts`).
@@ -33,7 +33,7 @@ Standards the reviewer enforces, with the file that shows each pattern.
 
 ## Secrets and privacy
 
-- The DeepSeek API key never leaves `localStorage` except in the `Authorization` header to `api.deepseek.com`. It is never in backups, logs, error texts or test fixtures (tests use fake keys like `sk-1`).
+- An API key never leaves `localStorage` except in its own AI's header: `x-goog-api-key` to `generativelanguage.googleapis.com`, `Authorization` to `api.deepseek.com`. Keys are never in URLs, backups, logs, error texts or test fixtures (tests use fake keys like `sk-1`, `g-1`).
 - No analytics and no other network calls.
 
 ## Text and language
