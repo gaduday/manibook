@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { extractBooking } from '../ai/extract'
+import { type BackupUsed, extractWithBackup } from '../ai/extract'
 import { prepareImage } from '../ai/image'
 import { AiImportPanel } from '../components/AiImportPanel'
 import { BackButton } from '../components/BackButton'
@@ -14,6 +14,7 @@ import {
 } from '../db/bookings'
 import type { Lang } from '../i18n/strings'
 import { useLanguage, useT } from '../i18n/useT'
+import { aiInfo } from '../lib/ai'
 import { contactLink, phoneLink } from '../lib/contact'
 import { splitStart } from '../lib/datetime'
 import { downloadFile } from '../lib/files'
@@ -50,7 +51,7 @@ const FORM_ID = 'booking-editor-form'
 
 export interface BookingEditorProps {
   id?: string
-  extract?: typeof extractBooking
+  extract?: typeof extractWithBackup
   prepare?: typeof prepareImage
 }
 
@@ -64,7 +65,7 @@ function downloadBookingIcs(booking: Booking, lang: Lang) {
 
 export function BookingEditor({
   id,
-  extract = extractBooking,
+  extract = extractWithBackup,
   prepare = prepareImage,
 }: BookingEditorProps) {
   const t = useT()
@@ -85,7 +86,10 @@ export function BookingEditor({
   )
   const [fillRound, setFillRound] = useState(0)
   const [filledCount, setFilledCount] = useState<number | null>(null)
+  const [backupUsed, setBackupUsed] = useState<BackupUsed | null>(null)
   const formRef = useRef<HTMLFormElement>(null)
+  /** The fill message and the form: scrolled to together, so the message stays visible. */
+  const resultRef = useRef<HTMLDivElement>(null)
   const busy = saving || deleting
 
   const handleFormChange = (next: BookingInput) => {
@@ -195,7 +199,7 @@ export function BookingEditor({
     }
   }
 
-  const handleDraft = (draft: BookingInput) => {
+  const handleDraft = (draft: BookingInput, backup: BackupUsed | null) => {
     const current = latestFormRef.current
     const next = mergeDraft(current, draft)
     const changed = new Set<keyof BookingInput>()
@@ -216,8 +220,9 @@ export function BookingEditor({
     setFilled(changed)
     setFillRound((r) => r + 1)
     setFilledCount(changed.size)
+    setBackupUsed(backup)
     setErrors({})
-    formRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+    resultRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
   }
 
   const rawContact =
@@ -290,36 +295,47 @@ export function BookingEditor({
               </div>
             )}
 
-            {filledCount !== null && (
-              <p role="status" className="status-text">
-                {t.filled(filledCount)}
-              </p>
-            )}
-
-            <form
-              id={FORM_ID}
-              ref={formRef}
-              noValidate
-              onSubmit={(e) => {
-                e.preventDefault()
-                void handleSave(false)
-              }}
-              className="editor-form"
-            >
-              <BookingForm
-                value={form}
-                errors={errors}
-                onChange={handleFormChange}
-                filled={filled}
-                fillRound={fillRound}
-              />
-
-              {actionError && (
-                <p role="alert" className="alert-error">
-                  {actionError === 'save' ? t.saveError : t.deleteError}
+            <div ref={resultRef} className="fill-result">
+              {filledCount !== null && (
+                <p role="status" className="status-text">
+                  {t.filled(filledCount)}
+                  {backupUsed && (
+                    <span className="status-note">
+                      {t.backupUsed(
+                        aiInfo(backupUsed.failed).label,
+                        t.failReasons[backupUsed.kind],
+                        aiInfo(backupUsed.ai).label,
+                      )}
+                    </span>
+                  )}
                 </p>
               )}
-            </form>
+
+              <form
+                id={FORM_ID}
+                ref={formRef}
+                noValidate
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  void handleSave(false)
+                }}
+                className="editor-form"
+              >
+                <BookingForm
+                  value={form}
+                  errors={errors}
+                  onChange={handleFormChange}
+                  filled={filled}
+                  fillRound={fillRound}
+                />
+
+                {actionError && (
+                  <p role="alert" className="alert-error">
+                    {actionError === 'save' ? t.saveError : t.deleteError}
+                  </p>
+                )}
+              </form>
+            </div>
 
             {isEdit && (
               <div className="danger-zone">

@@ -1,11 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  getAiKeys,
+  getApiKey,
   getLanguage,
   getLastBackupAt,
-  getSettings,
+  getMainAi,
   getTheme,
   saveApiKey,
   saveLanguage,
+  saveMainAi,
   saveTheme,
   setLastBackupAt,
   subscribeSettings,
@@ -28,7 +31,7 @@ describe('settings', () => {
       configurable: true,
     })
 
-    expect(getSettings()).toEqual({ apiKey: '' })
+    expect(getApiKey('deepseek')).toBe('')
     expect(getTheme()).toBe('auto')
     expect(getLanguage()).toBe('en')
     expect(getLastBackupAt()).toBeNull()
@@ -45,11 +48,11 @@ describe('settings', () => {
     })
 
     localStorage.setItem('manibook.apiKey', 'sk-old-claude')
-    expect(getSettings()).toEqual({ apiKey: '' })
+    expect(getApiKey('deepseek')).toBe('')
 
-    expect(saveApiKey('  sk-x  ')).toBe(true)
+    expect(saveApiKey('deepseek', '  sk-x  ')).toBe(true)
     expect(localStorage.getItem('manibook.deepseekApiKey')).toBe('sk-x')
-    expect(getSettings()).toEqual({ apiKey: 'sk-x' })
+    expect(getApiKey('deepseek')).toBe('sk-x')
 
     const iso = '2026-12-11T12:34:56.000Z'
     expect(setLastBackupAt(iso)).toBe(true)
@@ -85,17 +88,43 @@ describe('settings', () => {
       throw new Error('storage blocked')
     })
 
-    expect(getSettings()).toEqual({ apiKey: '' })
+    expect(getApiKey('deepseek')).toBe('')
     expect(getTheme()).toBe('auto')
     expect(getLanguage()).toBe('en')
     expect(getLastBackupAt()).toBeNull()
 
-    expect(saveApiKey('sk-y')).toBe(false)
+    expect(saveApiKey('deepseek', 'sk-y')).toBe(false)
     expect(saveLanguage('en')).toBe(false)
     expect(saveTheme('light')).toBe(false)
     expect(setLastBackupAt('2026-12-12T00:00:00.000Z')).toBe(false)
     expect(listener).toHaveBeenCalledTimes(2)
 
     unsubscribe()
+  })
+
+  it('GM-T14: Gemini is the main AI by default; each AI keeps its own key; the main AI comes first', () => {
+    // A phone that only has a DeepSeek key from before.
+    localStorage.setItem('manibook.deepseekApiKey', 'sk-old')
+    expect(getMainAi()).toBe('gemini')
+    expect(getAiKeys()).toEqual([
+      { ai: 'gemini', apiKey: '' },
+      { ai: 'deepseek', apiKey: 'sk-old' },
+    ])
+
+    expect(saveApiKey('gemini', ' g-1 ')).toBe(true)
+    expect(localStorage.getItem('manibook.geminiApiKey')).toBe('g-1')
+    expect(getApiKey('deepseek')).toBe('sk-old')
+
+    expect(saveMainAi('deepseek')).toBe(true)
+    expect(localStorage.getItem('manibook.mainAi')).toBe('deepseek')
+    expect(getAiKeys()).toEqual([
+      { ai: 'deepseek', apiKey: 'sk-old' },
+      { ai: 'gemini', apiKey: 'g-1' },
+    ])
+
+    expect(saveMainAi('claude')).toBe(false)
+    expect(getMainAi()).toBe('deepseek')
+    localStorage.setItem('manibook.mainAi', 'nope')
+    expect(getMainAi()).toBe('gemini')
   })
 })

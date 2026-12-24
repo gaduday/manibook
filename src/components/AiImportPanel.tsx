@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { extractBooking, toExtractError } from '../ai/extract'
+import { extractErrorMessage, toExtractError } from '../ai/errors'
+import { type BackupUsed, extractWithBackup } from '../ai/extract'
 import { prepareImage } from '../ai/image'
-import { useT } from '../i18n/useT'
+import { useLanguage, useT } from '../i18n/useT'
 import type { BookingInput } from '../lib/types'
-import { getSettings } from '../settings'
+import { getAiKeys } from '../settings'
 
 const MAX_SCREENSHOTS = 5
 
@@ -14,17 +15,19 @@ interface SelectedImage {
 }
 
 export interface AiImportPanelProps {
-  onDraft: (draft: BookingInput) => void
-  extract?: typeof extractBooking
+  /** `backup` is set when the main AI failed and the other one answered. */
+  onDraft: (draft: BookingInput, backup: BackupUsed | null) => void
+  extract?: typeof extractWithBackup
   prepare?: typeof prepareImage
 }
 
 export function AiImportPanel({
   onDraft,
-  extract = extractBooking,
+  extract = extractWithBackup,
   prepare = prepareImage,
 }: AiImportPanelProps) {
   const t = useT()
+  const lang = useLanguage()
   const [images, setImages] = useState<SelectedImage[]>([])
   const [text, setText] = useState('')
   const [loading, setLoading] = useState(false)
@@ -125,16 +128,14 @@ export function AiImportPanel({
       const prepared = await Promise.all(
         images.map((item) => prepare(item.file)),
       )
-      const { apiKey } = getSettings()
-      const draft = await extract({
+      const { draft, backup } = await extract({
         images: prepared,
         text,
-        apiKey,
+        ais: getAiKeys(),
       })
-      onDraft(draft)
+      onDraft(draft, backup)
     } catch (err) {
-      const extractErr = toExtractError(err)
-      setError(t.extractErrors[extractErr.kind])
+      setError(extractErrorMessage(toExtractError(err), lang))
     } finally {
       setLoading(false)
     }

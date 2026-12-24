@@ -5,7 +5,7 @@ import { createBooking, getBooking, listBookings } from './bookings'
 import { db } from './db'
 
 describe('backup', () => {
-  it('T18: exports all bookings as JSON and never includes the API key', async () => {
+  it('T18: exports all bookings as JSON and never includes the API keys', async () => {
     const now = new Date('2026-12-11T15:00:00.000Z')
     await createBooking(
       {
@@ -35,10 +35,12 @@ describe('backup', () => {
       },
       now,
     )
-    saveApiKey('sk-ant-test-123')
+    saveApiKey('deepseek', 'sk-ant-test-123')
+    saveApiKey('gemini', 'g-test-456')
 
     const json = await exportBackup(now)
     expect(json).not.toContain('sk-ant-test-123')
+    expect(json).not.toContain('g-test-456')
 
     const parsed = JSON.parse(json)
     expect(parsed).toEqual({

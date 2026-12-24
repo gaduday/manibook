@@ -184,6 +184,26 @@ describe('resolveSentWords', () => {
 })
 
 describe('resolveTimeWords with the part of day from earlier messages', () => {
+  it('AD-T21: a weekday without its week takes the week from earlier messages', () => {
+    const monday = new Date(2026, 11, 14, 21, 5)
+    const day = (text: string, week?: string, ref = monday) => resolveDateWords(text, ref, week)
+    // "thứ 6 tuần sau" → "thứ 6 kín, thứ 7 nha": still next week.
+    expect(day('thứ 7', 'tuần sau')).toEqual({ kind: 'date', date: '2026-12-26' })
+    expect(day('thu 4', 'tuần sau nữa')).toEqual({ kind: 'date', date: '2026-12-30' })
+    expect(day('CN', 'tuần tới')).toEqual({ kind: 'date', date: '2026-12-27' })
+    expect(day('thứ 7', 'tuần này')).toEqual({ kind: 'date', date: '2026-12-19' })
+    // The agreed words' own week wins.
+    expect(day('thứ 6 này', 'tuần sau')).toEqual({ kind: 'date', date: '2026-12-18' })
+    expect(day('thứ 6 tuần sau nữa', 'tuần sau')).toEqual({ kind: 'date', date: '2027-01-01' })
+    // No week, or something that is not a week, changes nothing.
+    expect(day('thứ 7', '')).toEqual({ kind: 'date', date: '2026-12-19' })
+    expect(day('thứ 7', 'tháng sau')).toEqual({ kind: 'date', date: '2026-12-19' })
+    // Only weekdays take a week.
+    expect(day('mai', 'tuần sau')).toEqual({ kind: 'date', date: '2026-12-15' })
+    expect(day('28/12', 'tuần sau')).toEqual({ kind: 'date', date: '2026-12-28' })
+    expect(day('', 'tuần sau')).toEqual({ kind: 'unknown' })
+  })
+
   it('AD-T20: an agreed hour with no sáng/chiều/tối takes the part of day from the chat', () => {
     // The client asked for an evening hour; the salon then offered another hour without "tối".
     expect(resolveTimeWords('9h', 'tối')).toBe('21:00')

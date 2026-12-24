@@ -59,11 +59,13 @@ function isMessagePlaceholder(folded: string): boolean {
 
 /**
  * Picks the app from the screen facts, in this order:
- * "Aa" box → Messenger; "Tin nhắn" box, "truy cập" status or ≡ list button → Zalo;
- * Follow button or followers line → TikTok; "iMessage"/"Text Message" box → SMS;
+ * "Aa" box → Messenger; "iMessage", "Text Message" or "Tin nhắn văn bản" box → SMS;
+ * "Tin nhắn" box, "truy cập" status or ≡ list button → Zalo;
+ * Follow button or followers line → TikTok;
  * username above the name → Threads; name above the username → Instagram;
  * camera left of the box → Instagram; "+" left of a "Message..." box → Threads;
- * nothing left of a "Message..." box and no call buttons → TikTok.
+ * nothing left of a "Message..." box and no call buttons → TikTok;
+ * "+" left of an empty box and both call buttons → WhatsApp.
  * Otherwise the AI's own answer stays. Header text comes before icons
  * because the AI reads text reliably but sometimes mistakes an icon.
  */
@@ -75,11 +77,12 @@ export function decideNetwork(screen: ScreenFacts | null, aiNetwork: NetworkId):
   const hasCall = buttons.has('call') || buttons.has('video')
 
   if (input === 'aa') return 'facebook'
+  // Before Zalo: the iPhone's Vietnamese SMS box also starts with "Tin nhắn".
+  if (/\b(imessage|text message|tin nhan van ban|sms|rcs)\b/.test(input)) return 'sms'
   if (input.startsWith('tin nhan') || /\btruy cap\b/.test(subtitle) || buttons.has('list')) return 'zalo'
   if (screen.followButton || /\b(following|followers|nguoi theo doi|dang follow)\b/.test(subtitle)) {
     return 'tiktok'
   }
-  if (/\b(imessage|text message|tin nhan van ban)\b/.test(input)) return 'sms'
 
   const titleIsUser = looksLikeUsername(screen.title)
   const subtitleIsUser = looksLikeUsername(screen.subtitle)
@@ -89,5 +92,8 @@ export function decideNetwork(screen: ScreenFacts | null, aiNetwork: NetworkId):
   if (screen.leftOfInput === 'camera') return 'instagram'
   if (screen.leftOfInput === 'plus' && isMessagePlaceholder(input)) return 'threads'
   if (screen.leftOfInput === 'none' && isMessagePlaceholder(input) && !hasCall) return 'tiktok'
+  if (screen.leftOfInput === 'plus' && input === '' && buttons.has('call') && buttons.has('video')) {
+    return 'whatsapp'
+  }
   return aiNetwork
 }

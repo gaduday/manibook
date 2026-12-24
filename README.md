@@ -1,8 +1,8 @@
 # Béa
 
-A private nail and lash booking web app designed to live on your iPhone Home Screen. Keep track of client appointments (name, phone number, social network, username, date, time, services, and notes), import booking details from chat screenshots or pasted messages with DeepSeek, export appointments to iPhone Calendar (`.ics` with a 1-hour reminder), and back up or restore your bookings as a JSON file.
+A private nail and lash booking web app designed to live on your iPhone Home Screen. Keep track of client appointments (name, phone number, social network, username, date, time, services, and notes), import booking details from chat screenshots or pasted messages with AI (Gemini or DeepSeek), export appointments to iPhone Calendar (`.ics` with a 1-hour reminder), and back up or restore your bookings as a JSON file.
 
-Bookings are stored only on your phone in IndexedDB — there is no backend server or cloud account. When you use **Fill with AI**, the screenshots and chat text you add are sent to DeepSeek to read them.
+Bookings are stored only on your phone in IndexedDB — there is no backend server or cloud account. When you use **Fill with AI**, the screenshots and chat text you add are sent to your main AI (Gemini, unless you choose DeepSeek) to read them. If that AI fails and you saved a key for the other one, they are sent there too.
 
 ## Install on iPhone
 
@@ -17,15 +17,20 @@ Bookings are stored only on your phone in IndexedDB — there is no backend serv
 > 3. Add **Béa** to your Home Screen again from Safari.
 > 4. Open the new **Béa** app and restore your bookings with **Settings → Restore from backup**.
 >
-> **Moving from the old GitHub address:** the app moved to `https://bobeo.app`. Follow the same four steps, adding the app from `https://bobeo.app`. The new app also needs your DeepSeek API key again (see below).
+> **Moving from the old GitHub address:** the app moved to `https://bobeo.app`. Follow the same four steps, adding the app from `https://bobeo.app`. The new app also needs your AI keys again (see below).
 
-## Set up your DeepSeek API key
+## Set up your AI keys
 
-1. Go to [platform.deepseek.com](https://platform.deepseek.com/api_keys) → **API keys**, create a key, and top up a few dollars of credit.
+One key is enough. With both, the second AI takes over when the main one fails.
+
+1. Create a key:
+   - **Gemini:** [aistudio.google.com](https://aistudio.google.com/api-keys). Turn on billing for the key: with a free key, Google can use your chats and people may read them.
+   - **DeepSeek:** [platform.deepseek.com](https://platform.deepseek.com/api_keys) → **API keys**, then top up a few dollars of credit.
 2. In Béa, tap **Settings**.
-3. Paste your key into **DeepSeek API key** and tap **Save key**. Your key is stored only on this phone and is never included in backup files.
+3. Under **API keys**, pick the AI, paste its key and tap **Save key**. Keys are stored only on this phone and are never included in backup files.
+4. Under **Main AI**, choose which AI reads your chats first. Gemini is the default.
 
-Each AI import costs about 0.1¢.
+Each AI import costs about 0.6¢ with Gemini or 0.1¢ with DeepSeek.
 
 ## Language and Appearance
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { extractErrorMessage } from '../ai/extract'
+import { type ExtractErrorKind, extractErrorMessage } from '../ai/errors'
 import { STRINGS } from './strings'
 
 function collectKeyPaths(obj: Record<string, unknown>, prefix = ''): string[] {
@@ -54,9 +54,23 @@ describe('i18n strings', () => {
     expect(STRINGS.en.filled(0)).toBe(
       'The AI found nothing to fill. Fill the form by hand.',
     )
-    expect(extractErrorMessage('no-balance', 'vi')).toBe(
+    expect(extractErrorMessage({ kind: 'no-balance', ai: 'deepseek' }, 'vi')).toBe(
       'Tài khoản DeepSeek đã hết tiền. Hãy nạp thêm tại platform.deepseek.com.',
     )
+  })
+
+  it('GM-T13: error texts name the AI that failed, and the backup note gives the reason, in en and vi', () => {
+    expect(extractErrorMessage({ kind: 'busy', ai: 'gemini' })).toBe('Gemini is busy right now. Try again in a minute.')
+    expect(extractErrorMessage({ kind: 'busy', ai: 'deepseek' }, 'vi')).toBe(
+      'DeepSeek đang bận. Hãy thử lại sau một phút.',
+    )
+    expect(extractErrorMessage({ kind: 'no-balance', ai: 'gemini' })).toContain('aistudio.google.com')
+    expect(extractErrorMessage({ kind: 'no-key' })).toBe('Add an AI key in Settings first.')
+
+    const note = (lang: 'en' | 'vi', kind: ExtractErrorKind) =>
+      STRINGS[lang].backupUsed('Gemini', STRINGS[lang].failReasons[kind], 'DeepSeek')
+    expect(note('en', 'bad-key')).toBe("Gemini didn't work (key not accepted). DeepSeek filled this in.")
+    expect(note('vi', 'bad-key')).toBe('Gemini không được (khóa không đúng). DeepSeek đã điền thay.')
   })
 
   it('BE-T13: defines exact en and vi strings for Béa branding, phone, and services', () => {

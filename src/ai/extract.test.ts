@@ -1,21 +1,22 @@
 import { describe, expect, it, vi } from 'vitest'
+import { DEEPSEEK_MODEL, DEEPSEEK_URL, deepseek, deepseekRequest } from './deepseek'
+import { ExtractError, type ExtractErrorKind, extractErrorMessage } from './errors'
 import {
-  DEEPSEEK_MODEL,
-  DEEPSEEK_URL,
+  type BuildPromptInput,
   EXTRACT_SYSTEM_PROMPT,
-  ExtractError,
-  type ExtractErrorKind,
-  buildExtractRequest,
+  buildPrompt,
   extractBooking,
-  extractErrorMessage,
   finishDraft,
-  parseExtractResponse,
+  parseReply,
   phoneAppearsIn,
-  readExtractReply,
   referenceDay,
   weekCalendar,
 } from './extract'
 import type { ScreenFacts } from './network'
+
+const buildExtractRequest = (input: BuildPromptInput) => deepseekRequest(buildPrompt(input))
+const readExtractReply = (body: unknown) => parseReply(deepseek.readText(body))
+const parseExtractResponse = (body: unknown) => readExtractReply(body).draft
 
 describe('ai extract', () => {
   it('DS-T1: builds DeepSeek request with images, text, thinking disabled, and JSON mode', () => {
@@ -220,7 +221,7 @@ describe('ai extract', () => {
     let caught: unknown
     try {
       await extractBooking(
-        { images: [], text: 'hi', apiKey: '  ' },
+        { images: [], text: 'hi', ai: 'deepseek', apiKey: '  ' },
         fakeFetch,
       )
     } catch (err) {
@@ -233,7 +234,7 @@ describe('ai extract', () => {
     caught = undefined
     try {
       await extractBooking(
-        { images: [], text: '   ', apiKey: 'sk-1' },
+        { images: [], text: '   ', ai: 'deepseek', apiKey: 'sk-1' },
         fakeFetch,
       )
     } catch (err) {
@@ -272,7 +273,7 @@ describe('ai extract', () => {
     )
 
     const result = await extractBooking(
-      { images: [img], text: 'hi', apiKey: ' sk-1 ', now, timeZone },
+      { images: [img], text: 'hi', ai: 'deepseek', apiKey: ' sk-1 ', now, timeZone },
       fakeFetch,
     )
 
@@ -318,7 +319,7 @@ describe('ai extract', () => {
       let caught: unknown
       try {
         await extractBooking(
-          { images: [], text: 'hi', apiKey: 'sk-1' },
+          { images: [], text: 'hi', ai: 'deepseek', apiKey: 'sk-1' },
           fakeFetch,
         )
       } catch (err) {
@@ -328,15 +329,16 @@ describe('ai extract', () => {
       expect(caught).toBeInstanceOf(ExtractError)
       const err = caught as ExtractError
       expect(err.kind).toBe(expectedKind)
-      expect(err.message).toBe(extractErrorMessage(expectedKind))
+      expect(err.ai).toBe('deepseek')
+      expect(err.message).toBe(extractErrorMessage({ kind: expectedKind, ai: 'deepseek' }))
       // Only an unreadable reply is retried, once.
       expect(fakeFetch).toHaveBeenCalledTimes(expectedKind === 'bad-response' ? 2 : 1)
     }
   })
 
-  it('BE-T8: documents phone, services, otherService, all six service ids, and a 15-key example JSON in EXTRACT_SYSTEM_PROMPT', () => {
+  it('BE-T8: documents phone, services, otherService, all six service ids, and a 16-key example JSON in EXTRACT_SYSTEM_PROMPT', () => {
     expect(EXTRACT_SYSTEM_PROMPT).toContain(
-      'name, network, handle, phone, dateText, sentText, sentDate, date, timeText, dayPart, time, services, otherService, note, screen',
+      'name, network, handle, phone, dateText, dateWeek, sentText, sentDate, date, timeText, dayPart, time, services, otherService, note, screen',
     )
 
     const servicesInstruction = EXTRACT_SYSTEM_PROMPT.match(
@@ -361,6 +363,7 @@ describe('ai extract', () => {
     expect(Object.keys(example).sort()).toEqual([
       'date',
       'dateText',
+      'dateWeek',
       'dayPart',
       'handle',
       'name',
@@ -524,6 +527,7 @@ describe('ai extract', () => {
       draft: { ...base, ...(over.note !== undefined ? { note: over.note } : {}), ...(over.date !== undefined ? { date: over.date } : {}) },
       dateText: over.dateText ?? '',
       timeText: over.timeText ?? '',
+      dateWeek: '',
       dayPart: '',
       sentText: over.sentText ?? '',
       sentDate: over.sentDate ?? '',
@@ -581,7 +585,7 @@ describe('ai extract', () => {
         }),
       )
     const run = (text: string, images: Array<{ mediaType: 'image/jpeg'; data: string }>) =>
-      extractBooking({ images, text, apiKey: 'sk', now, timeZone: 'Asia/Ho_Chi_Minh' }, fetchAnswer())
+      extractBooking({ images, text, ai: 'deepseek', apiKey: 'sk', now, timeZone: 'Asia/Ho_Chi_Minh' }, fetchAnswer())
 
     expect((await run('mai 3h em qua nha', [])).phone).toBe('')
     expect((await run('mai 3h, sđt 0912345678', [])).phone).toBe('0912 345 678')
@@ -601,7 +605,7 @@ describe('ai extract', () => {
       return parts.find((p) => p.type === 'text')?.text ?? ''
     }
     const run = (fetchMock: ReturnType<typeof vi.fn<typeof fetch>>, text: string, images: (typeof img)[]) =>
-      extractBooking({ images, text, apiKey: 'sk', now, timeZone: 'Asia/Ho_Chi_Minh' }, fetchMock)
+      extractBooking({ images, text, ai: 'deepseek', apiKey: 'sk', now, timeZone: 'Asia/Ho_Chi_Minh' }, fetchMock)
 
     // Pasted text names a holiday: one request, list included.
     const pasted = vi.fn<typeof fetch>().mockResolvedValueOnce(answer({ dateText: '28 Tết', date: '2027-02-04' }))
@@ -648,7 +652,7 @@ describe('ai extract', () => {
       new Response(JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(reply) } }] }), { status: 200 }),
     )
     const draft = await extractBooking(
-      { images: [{ mediaType: 'image/jpeg', data: 'AAA' }], text: '', apiKey: 'sk', now, timeZone: 'Asia/Ho_Chi_Minh' },
+      { images: [{ mediaType: 'image/jpeg', data: 'AAA' }], text: '', ai: 'deepseek', apiKey: 'sk', now, timeZone: 'Asia/Ho_Chi_Minh' },
       fakeFetch,
     )
     expect(draft.network).toBe('threads')
@@ -661,7 +665,7 @@ describe('ai extract', () => {
       .fn<typeof fetch>()
       .mockResolvedValueOnce(new Response(JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content: '   ' } }] }), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(ok) } }] }), { status: 200 }))
-    const draft = await extractBooking({ images: [], text: 'Lan 20/12', apiKey: 'sk' }, fakeFetch)
+    const draft = await extractBooking({ images: [], text: 'Lan 20/12', ai: 'deepseek', apiKey: 'sk' }, fakeFetch)
     expect(fakeFetch).toHaveBeenCalledTimes(2)
     expect(draft).toMatchObject({ name: 'Lan', network: 'zalo', date: '2026-12-20' })
   })
@@ -677,10 +681,23 @@ describe('ai extract', () => {
       new Response(JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(reply) } }] }), { status: 200 }),
     )
     const draft = await extractBooking(
-      { images: [{ mediaType: 'image/jpeg', data: 'AAA' }], text: '', apiKey: 'sk', now, timeZone: 'Asia/Ho_Chi_Minh' },
+      { images: [{ mediaType: 'image/jpeg', data: 'AAA' }], text: '', ai: 'deepseek', apiKey: 'sk', now, timeZone: 'Asia/Ho_Chi_Minh' },
       fakeFetch,
     )
     expect(draft).toMatchObject({ date: '2026-12-23', time: '19:00', phone: '0901234567', network: 'zalo' })
+  })
+
+  it('GM-T20: another day offered in the same week keeps that week', async () => {
+    const now = new Date(2026, 11, 14, 21, 5)
+    const reply = { name: 'Khánh Linh', dateText: 'thứ 7', dateWeek: 'tuần sau', date: '2026-12-19', timeText: '3h chiều' }
+    const fakeFetch = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(reply) } }] }), { status: 200 }),
+    )
+    const draft = await extractBooking(
+      { images: [{ mediaType: 'image/jpeg', data: 'AAA' }], text: '', ai: 'deepseek', apiKey: 'sk', now, timeZone: 'Asia/Ho_Chi_Minh' },
+      fakeFetch,
+    )
+    expect(draft).toMatchObject({ date: '2026-12-26', time: '15:00' })
   })
 
   it('FX-T2: an empty name is taken from the chat header', () => {
@@ -694,7 +711,7 @@ describe('ai extract', () => {
     })
     const finish = (name: string, screen: ScreenFacts | null, network = 'zalo' as const) =>
       finishDraft(
-        { draft: { ...base, name, network }, dateText: '', timeText: '', dayPart: '', sentText: '', sentDate: '', screen },
+        { draft: { ...base, name, network }, dateText: '', dateWeek: '', timeText: '', dayPart: '', sentText: '', sentDate: '', screen },
         { now, text: '', hasImages: true },
       ).name
     // Zalo / Messenger / Instagram / TikTok: the header title is the client's name.
@@ -702,6 +719,11 @@ describe('ai extract', () => {
     expect(finish('', { ...facts('Bông Sữa', 'bong.sua_'), leftOfInput: 'camera' })).toBe('Bông Sữa')
     // Threads: the username is on top and the name under it.
     expect(finish('', { ...facts('bong.sua_', 'Bông Sữa'), leftOfInput: 'plus', inputText: 'Message...' })).toBe('Bông Sữa')
+    // Threads: a username given as the name, even misread with a space, becomes the name under it.
+    const threads = { ...facts('thaovy.nails', 'Thảo Vy'), leftOfInput: 'plus' as const, inputText: 'Message...' }
+    expect(finish('thaovy.nails', threads)).toBe('Thảo Vy')
+    expect(finish('thao vy.nails', threads)).toBe('Thảo Vy')
+    expect(finish('Vy', threads)).toBe('Vy')
     // The AI's own name stays; no header, or only a username, gives no name.
     expect(finish('Hoa', facts('Sushi'))).toBe('Hoa')
     expect(finish('', null)).toBe('')

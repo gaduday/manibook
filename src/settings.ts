@@ -1,8 +1,13 @@
 import { type Lang, isLang } from './i18n/strings'
+import { AIS, type AiId, type AiKey, DEFAULT_MAIN_AI, isAiId } from './lib/ai'
 
 export type Theme = 'auto' | 'light' | 'dark'
 
-const KEY_API_KEY = 'manibook.deepseekApiKey'
+const KEY_API_KEYS: Record<AiId, string> = {
+  gemini: 'manibook.geminiApiKey',
+  deepseek: 'manibook.deepseekApiKey',
+}
+const KEY_MAIN_AI = 'manibook.mainAi'
 const KEY_LANGUAGE = 'manibook.language'
 const KEY_THEME = 'manibook.theme'
 const KEY_LAST_BACKUP_AT = 'manibook.lastBackupAt'
@@ -43,15 +48,29 @@ export function subscribeSettings(listener: () => void): () => void {
   }
 }
 
-export function getSettings(): { apiKey: string } {
-  const rawKey = readStorage(KEY_API_KEY)
-  return {
-    apiKey: rawKey ? rawKey.trim() : '',
-  }
+export function getApiKey(ai: AiId): string {
+  return readStorage(KEY_API_KEYS[ai])?.trim() ?? ''
 }
 
-export function saveApiKey(key: string): boolean {
-  return writeStorage(KEY_API_KEY, key.trim())
+export function saveApiKey(ai: AiId, key: string): boolean {
+  return writeStorage(KEY_API_KEYS[ai], key.trim())
+}
+
+/** The AI asked first. The other one is the backup. */
+export function getMainAi(): AiId {
+  const raw = readStorage(KEY_MAIN_AI)
+  return isAiId(raw) ? raw : DEFAULT_MAIN_AI
+}
+
+export function saveMainAi(ai: string): boolean {
+  return isAiId(ai) && writeStorage(KEY_MAIN_AI, ai)
+}
+
+/** Every AI with its saved key ('' when none), main AI first. */
+export function getAiKeys(): AiKey[] {
+  const main = getMainAi()
+  const order = [main, ...AIS.map((a) => a.id).filter((id) => id !== main)]
+  return order.map((ai) => ({ ai, apiKey: getApiKey(ai) }))
 }
 
 export function getLanguage(): Lang {

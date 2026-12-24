@@ -56,6 +56,23 @@ describe('decideNetwork', () => {
   })
 })
 
+describe('decideNetwork: messages apps', () => {
+  it('NW-T8: the iPhone SMS box in Vietnamese ("Tin nhắn văn bản") is not Zalo', () => {
+    for (const inputText of ['Tin nhắn văn bản', 'Tin nhắn văn bản • SMS', 'Tin nhắn SMS', 'Tin nhắn RCS', 'Text Message • RCS', 'iMessage']) {
+      expect(decideNetwork(screen({ title: 'Cô Tư', headerButtons: ['video'], inputText, leftOfInput: 'plus' }), 'other'), inputText).toBe('sms')
+    }
+    expect(decideNetwork(screen({ inputText: 'Tin nhắn' }), 'sms')).toBe('zalo')
+  })
+
+  it('NW-T9: WhatsApp is an empty box with "+" on its left and both call buttons', () => {
+    const whatsapp = screen({ title: 'Kim Ngân', subtitle: 'online', headerButtons: ['video', 'call'], leftOfInput: 'plus' })
+    expect(decideNetwork(whatsapp, 'other')).toBe('whatsapp')
+    expect(decideNetwork(whatsapp, 'sms')).toBe('whatsapp')
+    // Messages has only a video button: the AI's answer stays.
+    expect(decideNetwork({ ...whatsapp, subtitle: '', headerButtons: ['video'] }, 'sms')).toBe('sms')
+  })
+})
+
 describe('screen facts', () => {
   it('NW-T4: readScreenFacts keeps known values and drops the rest', () => {
     expect(readScreenFacts(null)).toBeNull()

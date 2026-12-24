@@ -127,11 +127,24 @@ const VAGUE_LOWER_RE =
 // A period with no exact day.
 const PERIOD_RE = /\b(tuan|thang)\s+(sau|toi|nay)\b|\bcuoi\s+tuan\b|\bdau\s+thang\b/
 
+const WEEK_RE = /^tuan (nay|sau|toi)( nua)?$/
+
+/** One weekday with no "này" and no week: "thứ 7", "CN". */
+function lacksWeek(text: string): boolean {
+  const folded = normalizeText(text)
+  return findWeekdays(folded).length === 1 && !/\b(tuan|nay)\b/.test(folded)
+}
+
 /**
  * Resolves the words for the agreed appointment day.
  * `ref` is the day those words were written (the message date, else today).
+ * `week` ("tuần sau") comes from earlier messages; it applies when the words
+ * name a weekday without a week ("thứ 6 tuần sau" was full, so "thứ 7").
  */
-export function resolveDateWords(text: string, ref: Date): DateWordsResult {
+export function resolveDateWords(text: string, ref: Date, week = ''): DateWordsResult {
+  if (lacksWeek(text) && WEEK_RE.test(normalizeText(week))) {
+    return resolveDateWords(`${text} ${week}`, ref)
+  }
   const lower = text.normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim()
   if (!lower) return UNKNOWN
   const folded = normalizeText(text)

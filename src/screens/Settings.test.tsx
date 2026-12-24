@@ -1,14 +1,16 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { exportBackup } from '../db/backup'
 import { createBooking, listBookings } from '../db/bookings'
 import { db } from '../db/db'
 import {
+  getApiKey,
   getLanguage,
   getLastBackupAt,
-  getSettings,
+  getMainAi,
   getTheme,
+  saveApiKey,
   saveLanguage,
 } from '../settings'
 import { Settings } from './Settings'
@@ -28,6 +30,9 @@ afterEach(() => {
     delete (navigator as Partial<Navigator>).share
   }
 })
+
+const mainAi = () => within(screen.getByRole('radiogroup', { name: 'Main AI' }))
+const apiKeys = () => within(screen.getByRole('radiogroup', { name: 'API keys' }))
 
 describe('Settings', () => {
   it('T41: saves API key, restores valid backup with confirmation, and rejects bad files', async () => {
@@ -62,9 +67,10 @@ describe('Settings', () => {
 
     expect(screen.getByText('No backup yet')).toBeInTheDocument()
 
+    await user.click(apiKeys().getByRole('radio', { name: 'DeepSeek' }))
     await user.type(screen.getByLabelText('DeepSeek API key'), 'sk-ds-test-key')
     await user.click(screen.getByRole('button', { name: 'Save key' }))
-    expect(getSettings().apiKey).toBe('sk-ds-test-key')
+    expect(getApiKey('deepseek')).toBe('sk-ds-test-key')
     expect(screen.getByText('Key saved ✓')).toBeInTheDocument()
 
     const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
@@ -101,6 +107,7 @@ describe('Settings', () => {
 
     render(<Settings />)
 
+    await user.click(apiKeys().getByRole('radio', { name: 'DeepSeek' }))
     await user.type(screen.getByLabelText('DeepSeek API key'), 'sk-ds-fail')
     await user.click(screen.getByRole('button', { name: 'Save key' }))
 
@@ -161,11 +168,12 @@ describe('Settings', () => {
 
     const { unmount } = render(<Settings />)
 
+    await user.click(apiKeys().getByRole('radio', { name: 'DeepSeek' }))
     const keyInput = screen.getByLabelText('DeepSeek API key')
     await user.type(keyInput, 'sk-ds-1')
     await user.click(screen.getByRole('button', { name: 'Save key' }))
 
-    expect(getSettings().apiKey).toBe('sk-ds-1')
+    expect(getApiKey('deepseek')).toBe('sk-ds-1')
     expect(screen.getByText('Key saved ✓')).toBeVisible()
 
     await user.type(keyInput, '2')
@@ -176,6 +184,7 @@ describe('Settings', () => {
 
     unmount()
     render(<Settings />)
+    await user.click(apiKeys().getByRole('radio', { name: 'DeepSeek' }))
 
     expect(screen.getByText('Key saved ✓')).toBeVisible()
 
@@ -190,6 +199,59 @@ describe('Settings', () => {
       'href',
       'https://platform.deepseek.com/api_keys',
     )
+  })
+
+  it('GM-T17: Gemini is the main AI until the user picks DeepSeek; the choice stays', async () => {
+    const user = userEvent.setup()
+    const { unmount } = render(<Settings />)
+
+    expect(mainAi().getByRole('radio', { name: 'Gemini' })).toHaveAttribute('aria-checked', 'true')
+    await user.click(mainAi().getByRole('radio', { name: 'DeepSeek' }))
+    expect(getMainAi()).toBe('deepseek')
+    expect(mainAi().getByRole('radio', { name: 'DeepSeek' })).toHaveAttribute('aria-checked', 'true')
+    // The key box follows the AI just chosen.
+    expect(screen.getByLabelText('DeepSeek API key')).toBeInTheDocument()
+
+    unmount()
+    render(<Settings />)
+    expect(mainAi().getByRole('radio', { name: 'DeepSeek' })).toHaveAttribute('aria-checked', 'true')
+  })
+
+  it('GM-T18: each AI has its own key, link and note; a typed key survives switching', async () => {
+    const user = userEvent.setup()
+    saveApiKey('deepseek', 'sk-old')
+    render(<Settings />)
+
+    await user.type(screen.getByLabelText('Gemini API key'), 'g-1')
+    expect(screen.getByRole('link', { name: 'Get a key at aistudio.google.com' })).toHaveAttribute(
+      'href',
+      'https://aistudio.google.com/api-keys',
+    )
+    expect(screen.getByText(/With a free Gemini key, Google can use your chats/)).toBeInTheDocument()
+
+    await user.click(apiKeys().getByRole('radio', { name: 'DeepSeek' }))
+    expect(screen.getByLabelText('DeepSeek API key')).toHaveValue('sk-old')
+    expect(screen.getByText('Key saved ✓')).toBeInTheDocument()
+    expect(screen.queryByText(/With a free Gemini key/)).not.toBeInTheDocument()
+
+    await user.click(apiKeys().getByRole('radio', { name: 'Gemini' }))
+    expect(screen.getByLabelText('Gemini API key')).toHaveValue('g-1')
+    expect(screen.queryByText('Key saved ✓')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Save key' }))
+    expect(getApiKey('gemini')).toBe('g-1')
+    expect(getApiKey('deepseek')).toBe('sk-old')
+    expect(getMainAi()).toBe('gemini')
+  })
+
+  it('GM-T19: shows an error and keeps the old main AI when the choice cannot be saved', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('QuotaExceededError')
+    })
+    render(<Settings />)
+    await user.click(mainAi().getByRole('radio', { name: 'DeepSeek' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not save.')
+    expect(mainAi().getByRole('radio', { name: 'Gemini' })).toHaveAttribute('aria-checked', 'true')
   })
 
   it('DS-T13: switches UI language immediately and handles language storage failure', async () => {

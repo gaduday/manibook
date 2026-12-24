@@ -1,4 +1,5 @@
-import type { ExtractErrorKind } from '../ai/extract'
+import type { ExtractErrorKind } from '../ai/errors'
+import type { AiId, AiInfo } from '../lib/ai'
 import type { NetworkId } from '../lib/networks'
 import type { ServiceId } from '../lib/services'
 
@@ -67,13 +68,21 @@ export interface Strings {
   pasteChat: string
   fillForm: string
   reading: string
-  extractErrors: Record<ExtractErrorKind, string>
+  extractErrors: Record<ExtractErrorKind, (ai: AiInfo) => string>
+  /** Short reasons for `backupUsed`. */
+  failReasons: Record<ExtractErrorKind, string>
+  backupUsed: (main: string, reason: string, backup: string) => string
+  backupFailed: (backup: string) => string
   aiSection: string
-  apiKeyLabel: string
+  mainAi: string
+  mainAiHint: string
+  apiKeys: string
+  apiKeyLabel: (ai: string) => string
   saveKey: string
   keySaved: string
-  getKey: string
-  keyHelp: string
+  getKey: (site: string) => string
+  keyHelp: Record<AiId, string>
+  geminiKeyNote: string
   language: string
   appearance: string
   themeAuto: string
@@ -172,25 +181,43 @@ export const STRINGS: Record<Lang, Strings> = {
     fillForm: 'Fill form',
     reading: 'Reading…',
     extractErrors: {
-      'no-key': 'Add your DeepSeek API key in Settings first.',
-      empty: 'Add a screenshot or paste the chat first.',
-      offline: "No internet connection. Try again when you're online.",
-      'bad-key':
-        'Your DeepSeek API key was not accepted. Check it in Settings.',
-      'no-balance':
-        'Your DeepSeek balance is empty. Top up at platform.deepseek.com.',
-      busy: 'DeepSeek is busy right now. Try again in a minute.',
-      refused: "The AI couldn't read this chat. Please fill the form by hand.",
-      'bad-response':
-        "The AI reply didn't make sense. Try again or fill the form by hand.",
-      failed: 'Something went wrong. Try again.',
+      'no-key': () => 'Add an AI key in Settings first.',
+      empty: () => 'Add a screenshot or paste the chat first.',
+      offline: () => "No internet connection. Try again when you're online.",
+      'bad-key': (ai) => `Your ${ai.label} API key was not accepted. Check it in Settings.`,
+      'no-balance': (ai) => `Your ${ai.label} balance is empty. Top up at ${ai.keySite}.`,
+      busy: (ai) => `${ai.label} is busy right now. Try again in a minute.`,
+      refused: () => "The AI couldn't read this chat. Please fill the form by hand.",
+      'bad-response': () => "The AI reply didn't make sense. Try again or fill the form by hand.",
+      failed: () => 'Something went wrong. Try again.',
     },
+    failReasons: {
+      'no-key': 'no key',
+      empty: 'no chat',
+      offline: 'could not connect',
+      'bad-key': 'key not accepted',
+      'no-balance': 'no credit left',
+      busy: 'busy',
+      refused: 'refused to read the chat',
+      'bad-response': 'unclear answer',
+      failed: 'unknown error',
+    },
+    backupUsed: (main, reason, backup) => `${main} didn't work (${reason}). ${backup} filled this in.`,
+    backupFailed: (backup) => `The backup, ${backup}, didn't work either.`,
     aiSection: 'AI',
-    apiKeyLabel: 'DeepSeek API key',
+    mainAi: 'Main AI',
+    mainAiHint: 'If it fails, the other AI takes over when it has a key.',
+    apiKeys: 'API keys',
+    apiKeyLabel: (ai) => `${ai} API key`,
     saveKey: 'Save key',
     keySaved: 'Key saved ✓',
-    getKey: 'Get a key at platform.deepseek.com',
-    keyHelp: 'It stays on this phone. About 0.1¢ per import.',
+    getKey: (site) => `Get a key at ${site}`,
+    keyHelp: {
+      gemini: 'It stays on this phone. About 0.6¢ per import.',
+      deepseek: 'It stays on this phone. About 0.1¢ per import.',
+    },
+    geminiKeyNote:
+      'With a free Gemini key, Google can use your chats and people may read them. Turn on billing for the key to stop this.',
     language: 'Language',
     appearance: 'Appearance',
     themeAuto: 'Auto',
@@ -286,24 +313,43 @@ export const STRINGS: Record<Lang, Strings> = {
     fillForm: 'Điền thông tin',
     reading: 'Đang đọc…',
     extractErrors: {
-      'no-key': 'Hãy thêm khóa API DeepSeek trong Cài đặt trước.',
-      empty: 'Hãy thêm ảnh chụp hoặc dán đoạn chat trước.',
-      offline: 'Không có kết nối mạng. Hãy thử lại khi có mạng.',
-      'bad-key': 'Khóa API DeepSeek không đúng. Hãy kiểm tra trong Cài đặt.',
-      'no-balance':
-        'Tài khoản DeepSeek đã hết tiền. Hãy nạp thêm tại platform.deepseek.com.',
-      busy: 'DeepSeek đang bận. Hãy thử lại sau một phút.',
-      refused: 'AI không đọc được đoạn chat này. Hãy điền bằng tay.',
-      'bad-response':
-        'AI trả lời không hợp lệ. Hãy thử lại hoặc điền bằng tay.',
-      failed: 'Đã có lỗi. Hãy thử lại.',
+      'no-key': () => 'Hãy thêm khóa AI trong Cài đặt trước.',
+      empty: () => 'Hãy thêm ảnh chụp hoặc dán đoạn chat trước.',
+      offline: () => 'Không có kết nối mạng. Hãy thử lại khi có mạng.',
+      'bad-key': (ai) => `Khóa API ${ai.label} không đúng. Hãy kiểm tra trong Cài đặt.`,
+      'no-balance': (ai) => `Tài khoản ${ai.label} đã hết tiền. Hãy nạp thêm tại ${ai.keySite}.`,
+      busy: (ai) => `${ai.label} đang bận. Hãy thử lại sau một phút.`,
+      refused: () => 'AI không đọc được đoạn chat này. Hãy điền bằng tay.',
+      'bad-response': () => 'AI trả lời không hợp lệ. Hãy thử lại hoặc điền bằng tay.',
+      failed: () => 'Đã có lỗi. Hãy thử lại.',
     },
+    failReasons: {
+      'no-key': 'chưa có khóa',
+      empty: 'chưa có đoạn chat',
+      offline: 'không kết nối được',
+      'bad-key': 'khóa không đúng',
+      'no-balance': 'hết tiền',
+      busy: 'đang bận',
+      refused: 'từ chối đọc đoạn chat',
+      'bad-response': 'trả lời không rõ',
+      failed: 'lỗi không rõ',
+    },
+    backupUsed: (main, reason, backup) => `${main} không được (${reason}). ${backup} đã điền thay.`,
+    backupFailed: (backup) => `AI dự phòng ${backup} cũng không được.`,
     aiSection: 'AI',
-    apiKeyLabel: 'Khóa API DeepSeek',
+    mainAi: 'AI chính',
+    mainAiHint: 'Nếu AI chính lỗi, AI còn lại sẽ làm thay khi đã có khóa.',
+    apiKeys: 'Khóa API',
+    apiKeyLabel: (ai) => `Khóa API ${ai}`,
     saveKey: 'Lưu khóa',
     keySaved: 'Đã lưu khóa ✓',
-    getKey: 'Lấy khóa tại platform.deepseek.com',
-    keyHelp: 'Khóa chỉ lưu trên điện thoại này. Khoảng 0,1¢ mỗi lần đọc.',
+    getKey: (site) => `Lấy khóa tại ${site}`,
+    keyHelp: {
+      gemini: 'Khóa chỉ lưu trên điện thoại này. Khoảng 0,6¢ mỗi lần đọc.',
+      deepseek: 'Khóa chỉ lưu trên điện thoại này. Khoảng 0,1¢ mỗi lần đọc.',
+    },
+    geminiKeyNote:
+      'Với khóa Gemini miễn phí, Google có thể dùng đoạn chat và có người đọc. Hãy bật thanh toán cho khóa để tránh điều này.',
     language: 'Ngôn ngữ',
     appearance: 'Giao diện',
     themeAuto: 'Tự động',

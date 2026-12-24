@@ -415,6 +415,7 @@ textarea {
 }
 
 .field label,
+.field-label,
 .service-fieldset legend {
   font-size: 14px;
   font-weight: 500;
@@ -527,6 +528,21 @@ textarea {
   font-size: 14px;
   font-weight: 500;
   color: var(--accent);
+}
+
+.fill-result {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  /* Clear the sticky top bar when scrolled to after an AI fill. */
+  scroll-margin-top: calc(68px + env(safe-area-inset-top));
+}
+
+.status-note {
+  display: block;
+  margin-top: 4px;
+  font-weight: 400;
+  color: var(--text-muted);
 }
 
 .help-text,

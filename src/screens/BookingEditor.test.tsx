@@ -1,9 +1,9 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
+import type { ExtractResult } from '../ai/extract'
 import { createBooking, getBooking, listBookings } from '../db/bookings'
 import { db } from '../db/db'
-import type { BookingInput } from '../lib/types'
 import { saveApiKey, saveLanguage } from '../settings'
 import { BookingEditor } from './BookingEditor'
 
@@ -53,19 +53,22 @@ describe('BookingEditor', () => {
 
   it('T38: merges an AI draft into the form without saving until Save is clicked', async () => {
     const user = userEvent.setup()
-    saveApiKey('k')
+    saveApiKey('deepseek', 'k')
     window.location.hash = '#/new'
 
     const extract = vi.fn().mockResolvedValue({
-      name: 'Lan',
-      phone: '',
-      network: 'instagram',
-      handle: '@lan',
-      date: '2026-12-14',
-      time: '14:30',
-      services: [],
-      otherService: '',
-      note: 'Gel',
+      draft: {
+        name: 'Lan',
+        phone: '',
+        network: 'instagram',
+        handle: '@lan',
+        date: '2026-12-14',
+        time: '14:30',
+        services: [],
+        otherService: '',
+        note: 'Gel',
+      },
+      backup: null,
     })
 
     render(<BookingEditor extract={extract} />)
@@ -235,32 +238,38 @@ describe('BookingEditor', () => {
 
   it('DS-T19: marks AI-filled fields with data-ai-filled and reports filled count or empty draft status', async () => {
     const user = userEvent.setup()
-    saveApiKey('sk-1')
+    saveApiKey('deepseek', 'sk-1')
     window.location.hash = '#/new'
 
     const extract = vi
       .fn()
       .mockResolvedValueOnce({
-        name: 'Lan',
-        phone: '',
-        network: 'instagram',
-        handle: '@lan',
-        date: '',
-        time: '',
-        services: [],
-        otherService: '',
-        note: '',
+        draft: {
+          name: 'Lan',
+          phone: '',
+          network: 'instagram',
+          handle: '@lan',
+          date: '',
+          time: '',
+          services: [],
+          otherService: '',
+          note: '',
+        },
+        backup: null,
       })
       .mockResolvedValueOnce({
-        name: '',
-        phone: '',
-        network: 'other',
-        handle: '',
-        date: '',
-        time: '',
-        services: [],
-        otherService: '',
-        note: '',
+        draft: {
+          name: '',
+          phone: '',
+          network: 'other',
+          handle: '',
+          date: '',
+          time: '',
+          services: [],
+          otherService: '',
+          note: '',
+        },
+        backup: null,
       })
 
     render(<BookingEditor extract={extract} />)
@@ -384,13 +393,13 @@ describe('BookingEditor', () => {
 
   it('DS-T23: merges AI draft against edits made while loading without losing typed fields', async () => {
     const user = userEvent.setup()
-    saveApiKey('sk-1')
+    saveApiKey('deepseek', 'sk-1')
     window.location.hash = '#/new'
 
-    let resolveExtract!: (value: BookingInput) => void
+    let resolveExtract!: (value: ExtractResult) => void
     const extract = vi.fn(
       () =>
-        new Promise<BookingInput>((resolve) => {
+        new Promise<ExtractResult>((resolve) => {
           resolveExtract = resolve
         }),
     )
@@ -407,15 +416,18 @@ describe('BookingEditor', () => {
     await user.type(screen.getByLabelText('Note'), 'Hẹn mai 2h')
 
     resolveExtract({
-      name: 'Lan',
-      phone: '',
-      network: 'other',
-      handle: '',
-      date: '',
-      time: '',
-      services: [],
-      otherService: '',
-      note: '',
+      draft: {
+        name: 'Lan',
+        phone: '',
+        network: 'other',
+        handle: '',
+        date: '',
+        time: '',
+        services: [],
+        otherService: '',
+        note: '',
+      },
+      backup: null,
     })
 
     await waitFor(() => {
@@ -432,6 +444,39 @@ describe('BookingEditor', () => {
     expect(screen.getByLabelText('Note').closest('.field')).not.toHaveAttribute(
       'data-ai-filled',
     )
+  })
+
+  it('GM-T15: says when the backup AI filled the form, and drops the note after a normal fill', async () => {
+    const user = userEvent.setup()
+    window.location.hash = '#/new'
+    const draft = {
+      name: 'Lan', phone: '', network: 'other' as const, handle: '', date: '', time: '',
+      services: [], otherService: '', note: '',
+    }
+    const extract = vi
+      .fn()
+      .mockResolvedValueOnce({ draft, backup: { failed: 'gemini', kind: 'no-balance', ai: 'deepseek' } })
+      .mockResolvedValueOnce({ draft: { ...draft, name: 'Mai' }, backup: null })
+
+    const scrolledTo: Element[] = []
+    Element.prototype.scrollIntoView = function () {
+      scrolledTo.push(this)
+    }
+    render(<BookingEditor extract={extract} />)
+    await user.type(screen.getByLabelText('Paste chat text'), 'Lan')
+    await user.click(screen.getByRole('button', { name: 'Fill form' }))
+
+    const status = await screen.findByRole('status')
+    expect(status).toHaveTextContent('Filled 1 field. Check it, then tap Save.')
+    expect(status).toHaveTextContent("Gemini didn't work (no credit left). DeepSeek filled this in.")
+    // The page scrolls to the message with the form, not past the message.
+    expect(scrolledTo).toHaveLength(1)
+    expect(scrolledTo[0]).toContainElement(status)
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+
+    await user.click(screen.getByRole('button', { name: 'Fill form' }))
+    await waitFor(() => expect(screen.getByLabelText('Name')).toHaveValue('Mai'))
+    expect(screen.getByRole('status')).not.toHaveTextContent('DeepSeek')
   })
 
   it('DS-T25: focuses the first invalid field on Save validation failure', async () => {
@@ -649,19 +694,22 @@ describe('BookingEditor', () => {
   it('BE-T17: fills phone, services, and otherService from AI draft without focusing otherService and marks data-ai-filled', async () => {
     const user = userEvent.setup()
     saveLanguage('vi')
-    saveApiKey('sk-1')
+    saveApiKey('deepseek', 'sk-1')
     window.location.hash = '#/new'
 
     const extract = vi.fn().mockResolvedValue({
-      name: '',
-      phone: '0912 345 678',
-      network: 'other',
-      handle: '',
-      date: '',
-      time: '',
-      services: ['lashLift', 'other'],
-      otherService: 'Tẩy mi',
-      note: '',
+      draft: {
+        name: '',
+        phone: '0912 345 678',
+        network: 'other',
+        handle: '',
+        date: '',
+        time: '',
+        services: ['lashLift', 'other'],
+        otherService: 'Tẩy mi',
+        note: '',
+      },
+      backup: null,
     })
 
     render(<BookingEditor extract={extract} />)

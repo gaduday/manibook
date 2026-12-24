@@ -3,14 +3,17 @@ import { BackButton } from '../components/BackButton'
 import { exportBackup, importBackup, parseBackup } from '../db/backup'
 import { LANGS, type Lang } from '../i18n/strings'
 import { useLanguage, useT, useTheme } from '../i18n/useT'
+import { AIS, type AiId, aiInfo } from '../lib/ai'
 import { toLocalDateString } from '../lib/datetime'
 import { deliverFile } from '../lib/files'
 import {
   type Theme,
+  getApiKey,
   getLastBackupAt,
-  getSettings,
+  getMainAi,
   saveApiKey,
   saveLanguage,
+  saveMainAi,
   saveTheme,
   setLastBackupAt,
 } from '../settings'
@@ -26,13 +29,19 @@ function formatBackupDate(iso: string, locale: string): string {
     .replace(/[\u00a0\u202f]/g, ' ')
 }
 
+function readApiKeys(): Record<AiId, string> {
+  return { gemini: getApiKey('gemini'), deepseek: getApiKey('deepseek') }
+}
+
 export function Settings() {
   const t = useT()
   const lang = useLanguage()
   const theme = useTheme()
-  const initialKey = getSettings().apiKey
-  const [storedKey, setStoredKey] = useState(initialKey)
-  const [apiKey, setApiKey] = useState(initialKey)
+  const [mainAi, setMainAi] = useState(getMainAi)
+  // The AI whose key box is shown. Both keys stay in state, so switching loses nothing typed.
+  const [keyAi, setKeyAi] = useState(mainAi)
+  const [storedKeys, setStoredKeys] = useState(readApiKeys)
+  const [apiKeys, setApiKeys] = useState(storedKeys)
   const [hasSaveError, setHasSaveError] = useState(false)
   const [lastBackupAt, setLastBackupAtState] = useState<string | null>(() =>
     getLastBackupAt(),
@@ -43,13 +52,25 @@ export function Settings() {
     | null
   >(null)
 
-  const keySaved = storedKey !== '' && apiKey === storedKey
+  const apiKey = apiKeys[keyAi]
+  const keySaved = storedKeys[keyAi] !== '' && apiKey === storedKeys[keyAi]
+  const keyInfo = aiInfo(keyAi)
+
+  const handleMainAiChange = (next: AiId) => {
+    if (saveMainAi(next)) {
+      setMainAi(next)
+      setKeyAi(next)
+      setHasSaveError(false)
+    } else {
+      setHasSaveError(true)
+    }
+  }
 
   const handleSaveKey = () => {
     const trimmed = apiKey.trim()
-    if (saveApiKey(trimmed)) {
-      setStoredKey(trimmed)
-      setApiKey(trimmed)
+    if (saveApiKey(keyAi, trimmed)) {
+      setStoredKeys({ ...storedKeys, [keyAi]: trimmed })
+      setApiKeys({ ...apiKeys, [keyAi]: trimmed })
       setHasSaveError(false)
     } else {
       setHasSaveError(true)
@@ -136,12 +157,54 @@ export function Settings() {
           <h2 className="section-title">{t.aiSection}</h2>
 
           <div className="field">
-            <label htmlFor="settings-api-key">{t.apiKeyLabel}</label>
+            <span id="settings-main-ai" className="field-label">
+              {t.mainAi}
+            </span>
+            <div role="radiogroup" aria-labelledby="settings-main-ai" className="segmented">
+              {AIS.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={mainAi === item.id}
+                  className={mainAi === item.id ? 'seg-btn active' : 'seg-btn'}
+                  onClick={() => handleMainAiChange(item.id)}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+            <p className="help-text">{t.mainAiHint}</p>
+          </div>
+
+          <div className="field">
+            <span id="settings-api-keys" className="field-label">
+              {t.apiKeys}
+            </span>
+            <div role="radiogroup" aria-labelledby="settings-api-keys" className="segmented">
+              {AIS.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={keyAi === item.id}
+                  className={keyAi === item.id ? 'seg-btn active' : 'seg-btn'}
+                  onClick={() => setKeyAi(item.id)}
+                >
+                  {item.label}
+                  {storedKeys[item.id] !== '' && <span aria-hidden="true"> ✓</span>}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="field">
+            <label htmlFor="settings-api-key">{t.apiKeyLabel(keyInfo.label)}</label>
             <input
               id="settings-api-key"
               type="password"
               value={apiKey}
-              onChange={(e) => setApiKey(e.target.value)}
+              onChange={(e) => setApiKeys({ ...apiKeys, [keyAi]: e.target.value })}
               autoComplete="off"
             />
           </div>
@@ -159,15 +222,16 @@ export function Settings() {
 
           <p className="help-text">
             <a
-              href="https://platform.deepseek.com/api_keys"
+              href={keyInfo.keyUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="text-link"
             >
-              {t.getKey}
+              {t.getKey(keyInfo.keySite)}
             </a>
           </p>
-          <p className="help-text">{t.keyHelp}</p>
+          <p className="help-text">{t.keyHelp[keyAi]}</p>
+          {keyAi === 'gemini' && <p className="help-text">{t.geminiKeyNote}</p>}
         </section>
 
         {hasSaveError && (

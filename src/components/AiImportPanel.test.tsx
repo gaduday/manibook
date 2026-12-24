@@ -1,9 +1,10 @@
 import { createEvent, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ExtractError } from '../ai/extract'
+import { ExtractError } from '../ai/errors'
+import type { ExtractResult } from '../ai/extract'
 import type { BookingInput } from '../lib/types'
-import { saveApiKey } from '../settings'
+import { saveApiKey, saveMainAi } from '../settings'
 import { AiImportPanel } from './AiImportPanel'
 
 const origClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
@@ -19,7 +20,7 @@ afterEach(() => {
 describe('AiImportPanel', () => {
   it('T34: enables Fill form on input, prepares images, calls extract, shows loading state, and caps at 5 screenshots', async () => {
     const user = userEvent.setup()
-    saveApiKey('k')
+    saveApiKey('deepseek', 'k')
 
     const draft: BookingInput = {
       name: 'Lan',
@@ -33,10 +34,10 @@ describe('AiImportPanel', () => {
       note: 'Gel',
     }
 
-    let resolveExtract!: (value: BookingInput) => void
+    let resolveExtract!: (value: ExtractResult) => void
     const extract = vi.fn(
       () =>
-        new Promise<BookingInput>((resolve) => {
+        new Promise<ExtractResult>((resolve) => {
           resolveExtract = resolve
         }),
     )
@@ -74,13 +75,16 @@ describe('AiImportPanel', () => {
     expect(extract).toHaveBeenCalledWith({
       images: [{ mediaType: 'image/jpeg', data: 'AAA' }],
       text: 'Tomorrow at 2:30pm',
-      apiKey: 'k',
+      ais: [
+        { ai: 'gemini', apiKey: '' },
+        { ai: 'deepseek', apiKey: 'k' },
+      ],
     })
 
-    resolveExtract(draft)
+    resolveExtract({ draft, backup: null })
 
     await waitFor(() => {
-      expect(onDraft).toHaveBeenCalledWith(draft)
+      expect(onDraft).toHaveBeenCalledWith(draft, null)
     })
     expect(screen.queryByRole('button', { name: 'Reading…' })).toBeNull()
 
@@ -109,10 +113,10 @@ describe('AiImportPanel', () => {
 
   it('T35: shows alert message on ExtractError and unknown error without calling onDraft', async () => {
     const user = userEvent.setup()
-    saveApiKey('k')
+    saveApiKey('deepseek', 'k')
 
     const onDraft1 = vi.fn()
-    const extractBadKey = vi.fn().mockRejectedValue(new ExtractError('bad-key'))
+    const extractBadKey = vi.fn().mockRejectedValue(new ExtractError('bad-key', { ai: 'deepseek' }))
     const { unmount } = render(
       <AiImportPanel
         onDraft={onDraft1}
@@ -152,20 +156,25 @@ describe('AiImportPanel', () => {
     expect(screen.getByRole('button', { name: 'Fill form' })).toBeEnabled()
   })
 
-  it('DS-T16: calls extract with exactly { images, text, apiKey } using the saved DeepSeek key', async () => {
+  it('DS-T16: calls extract with exactly { images, text, ais }, the main AI first', async () => {
     const user = userEvent.setup()
-    saveApiKey('sk-ds-saved')
+    saveApiKey('deepseek', 'sk-ds-saved')
+    saveApiKey('gemini', 'g-saved')
+    saveMainAi('deepseek')
 
     const extract = vi.fn().mockResolvedValue({
-      name: 'Lan',
-      phone: '',
-      network: 'instagram' as const,
-      handle: '@lan',
-      date: '2026-12-14',
-      time: '14:30',
-      services: [],
-      otherService: '',
-      note: 'Gel',
+      draft: {
+        name: 'Lan',
+        phone: '',
+        network: 'instagram' as const,
+        handle: '@lan',
+        date: '2026-12-14',
+        time: '14:30',
+        services: [],
+        otherService: '',
+        note: 'Gel',
+      },
+      backup: null,
     })
     const prepare = vi.fn().mockResolvedValue({
       mediaType: 'image/jpeg' as const,
@@ -191,9 +200,27 @@ describe('AiImportPanel', () => {
     expect(arg).toEqual({
       images: [{ mediaType: 'image/jpeg', data: 'IMG' }],
       text: 'hello',
-      apiKey: 'sk-ds-saved',
+      ais: [
+        { ai: 'deepseek', apiKey: 'sk-ds-saved' },
+        { ai: 'gemini', apiKey: 'g-saved' },
+      ],
     })
-    expect(Object.keys(arg).sort()).toEqual(['apiKey', 'images', 'text'])
+    expect(Object.keys(arg).sort()).toEqual(['ais', 'images', 'text'])
+  })
+
+  it('GM-T16: when both AIs fail, shows one message and keeps the chat for another try', async () => {
+    const user = userEvent.setup()
+    const extract = vi.fn().mockRejectedValue(new ExtractError('busy', { ai: 'gemini', backup: 'deepseek' }))
+    render(<AiImportPanel onDraft={vi.fn()} extract={extract} prepare={vi.fn()} />)
+
+    await user.type(screen.getByLabelText('Paste chat text'), 'hi')
+    await user.click(screen.getByRole('button', { name: 'Fill form' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "Gemini is busy right now. Try again in a minute. The backup, DeepSeek, didn't work either.",
+    )
+    expect(screen.getByLabelText('Paste chat text')).toHaveValue('hi')
+    expect(screen.getByRole('button', { name: 'Fill form' })).toBeEnabled()
   })
 
   it('DS-T17: adds pasted image files from chat textarea and leaves text-only paste alone', async () => {
