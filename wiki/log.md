@@ -127,4 +127,5 @@ Added Gemini Helium as the main AI with DeepSeek as the backup, a "Main AI" sett
 Lessons:
 
 - A test set at 100% proves little: harder chats found two bugs at once. Recorded in [[testing]] → AI test set.
+- Tests from 2026-12-14 held real details from the user's screenshots, in a public repo. Replaced with made-up ones. Rule added to `AGENTS.md`.
 - The fill message was scrolled under the top bar and never seen; phone-size screenshots after the action showed it. Recorded in [[modules/ui]].

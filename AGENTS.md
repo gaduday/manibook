@@ -5,6 +5,7 @@ Project wiki: wiki/README.md — read it first.
 - Run `npm test` and `npm run check` before every commit.
 - Easy one-hand use on an iPhone is the top priority. Follow the Phone UI rules in `wiki/conventions.md`.
 - The Gemini and DeepSeek API keys must never enter backups, logs, fixtures or commits.
+- The repo is public. Never commit names, usernames or phone numbers from the user's screenshots, in tests, docs or messages: make them up.
 - AI models, chosen by the user: Gemini `gemini-helium` (main, thinking `minimal`) and DeepSeek `deepseek-flash` (backup; the only DeepSeek model that reads images; keep `thinking: { type: 'disabled' }`).
 - Changing the AI prompt, the app rules (`src/ai/network.ts`) or the day/time rules (`src/ai/dateWords.ts`, `src/ai/holidays.ts`): run the AI test set on both AIs before and after (`wiki/testing.md` → AI test set).
 - Every UI text goes through `src/i18n/strings.ts` in both English and Vietnamese.
