@@ -129,3 +129,16 @@ Lessons:
 - A test set at 100% proves little: harder chats found two bugs at once. Recorded in [[testing]] → AI test set.
 - Tests from 2026-12-14 held real details from the user's screenshots, in a public repo. Replaced with made-up ones. Rule added to `AGENTS.md`.
 - The fill message was scrolled under the top bar and never seen; phone-size screenshots after the action showed it. Recorded in [[modules/ui]].
+
+## 2026-12-28 · client-groups · branch `agent/client-groups`
+
+The user asked for bookings with the same phone number to be one group. They chose a Clients tab from two drawn options (Upcoming and Past keep their day order) and to leave bookings without a phone ungrouped. They also asked for search by name, phone and social account: phones now match in any format, `@name` looks at usernames, and the search box says what it searches. Back now returns to the tab and client that were open.
+
+- Files: new `src/components/ClientList.tsx`, `src/lib/listView.ts`, `src/lib/bookingText.ts`; changed `src/lib/contact.ts`, `group.ts`, `search.ts`, the list and editor screens, strings, styles.
+- Tests: 160 in 28 files (`CG-T1`–`CG-T17`). `npm run check` passes. Phone-size screenshots checked in light/en and dark/vi.
+- Not checked on the iPhone yet.
+
+Lessons:
+
+- Remembering the tab would have hidden a new booking saved from Past or Clients, so a new booking opens Upcoming. Recorded in [[modules/ui]].
+- Dates with a year broke the date column, seen only in screenshots with other-year bookings. Recorded in [[testing]] → Phone screenshots.

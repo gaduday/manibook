@@ -7,7 +7,7 @@ Vitest + jsdom + Testing Library. 143 tests in 28 files as of 2026-12-24 (after 
 - Tests sit next to the code: `src/**/<name>.test.ts(x)`.
 - `src/test/setup.ts` (from `vite.config.ts` `test.setupFiles`):
   - `fake-indexeddb/auto`, so Dexie works in jsdom.
-  - Before each test: clears `localStorage`, resets `location.hash`, opens the DB and clears every table.
+  - Before each test: clears `localStorage`, resets the list view (`resetListView`) and `location.hash`, opens the DB and clears every table.
   - After each test: `cleanup()` and `vi.restoreAllMocks()`.
   - Stubs `URL.createObjectURL` / `revokeObjectURL` when jsdom lacks them.
 - `vite.config.ts` pins `test.env.TZ = 'America/Chicago'`, so date tests do not depend on the machine's zone.
@@ -50,6 +50,7 @@ Vitest + jsdom + Testing Library. 143 tests in 28 files as of 2026-12-24 (after 
 
 - `npm run build && npx vite preview`, then Playwright with `chromium.launch({ channel: 'chrome' })` (the cached Playwright browser may be missing) at 390×844, `deviceScaleFactor: 2`.
 - Seed data by driving the UI or by writing `localStorage` (`manibook.language`, `manibook.theme`) before `goto`.
+- Many or old bookings: write them straight into IndexedDB (`manibook` → `bookings`), then reload. Include dates in another year: they are the longest labels.
 - For dark mode, open a fresh context with `colorScheme: 'dark'` or set the theme setting. `emulateMedia` on an open page catches the CSS color transition halfway and looks wrong.
 
 ## Not covered by tests

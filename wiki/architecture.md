@@ -6,12 +6,12 @@ Single-page React app, static files only. All state lives in the browser of one 
 
 | Folder | Holds | Depends on |
 |---|---|---|
-| `src/lib/` | Pure logic: types, networks, datetime, search, group, merge, ics, files, router | nothing app-level |
+| `src/lib/` | Pure logic: types, networks, datetime, search, group (days, clients), booking texts, merge, ics, files, router; in-memory list state (`listView.ts`) | `src/i18n/strings.ts` |
 | `src/db/` | Dexie database, booking CRUD, backup/restore | `src/lib/` |
 | `src/ai/` | Image resizing, Gemini and DeepSeek requests, backup AI, rules on the answer | `src/lib/`, `src/i18n/strings.ts` |
 | `src/i18n/` | `strings.ts` (all UI texts, en + vi), `useT.ts` (hooks) | `src/settings.ts` |
 | `src/settings.ts` | AI keys, main AI, language, theme, last-backup time in `localStorage`; change listeners | `src/i18n/strings.ts` (types) |
-| `src/components/` | `BookingForm`, `AiImportPanel` | all of the above |
+| `src/components/` | `BookingForm`, `AiImportPanel`, `ClientList`, `BackButton` | all of the above |
 | `src/screens/` | `BookingList`, `BookingEditor`, `Settings` | all of the above |
 | `src/App.tsx` | Picks a screen from `useRoute()` | screens |
 | `src/main.tsx` | Applies theme and `<html lang>` before render and on every settings change (`src/lib/theme.ts`), asks for persistent storage, renders `<App>` in StrictMode | — |

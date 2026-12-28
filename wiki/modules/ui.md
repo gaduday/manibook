@@ -6,11 +6,19 @@ Three screens chosen by the hash router. Styles in `src/styles.css`. All texts c
 
 - `src/lib/router.ts`: `parseHash` (see [[architecture]]), `navigate(path)` sets `location.hash`, `useRoute()` listens to `hashchange`.
 - `src/screens/BookingList.tsx`:
-  - Upcoming/Past tabs, search box, day groups with `formatDayLabel(date, today, lang)` ("Today"/"Hôm nay", or "Tue, Dec 15"/"Thứ 3, 15 thg 12").
+  - Upcoming/Past/Clients tabs (`.segmented-3`), search box. Upcoming and Past show day groups with `formatDayLabel(date, today, lang)` ("Today"/"Hôm nay", or "Tue, Dec 15"/"Thứ 3, 15 thg 12").
   - Empty states: no bookings at all → `t.firstRunTitle` + `t.firstRunHint`; search matches nothing → `t.noMatch`; else `t.noUpcoming`/`t.noPast`.
   - Keeps `today` fresh: on `visibilitychange`, `focus`, `pageshow`, and every 60 s.
   - FAB "+ New booking" bottom-right. Title `t.appName` ("Béa", serif `.app-title`).
   - Row: time, name, meta (`network · handle`, else `network · phone`, else `network`), then a details line = `serviceSummary(...)` and the first note line joined with ` · `. `.booking-note` wraps to at most 2 lines (`-webkit-line-clamp: 2`); with all six services the note can still be cut (accepted).
+  - The Clients tab groups first and searches after, so a client with one matching booking keeps all of them.
+  - Row texts come from `src/lib/bookingText.ts` (`bookingMeta`, `bookingDetails`), shared with the Clients tab.
+- `src/components/ClientList.tsx` (Clients tab): one collapsed card per phone number (name, phone, count, `t.nextVisit` or `t.lastVisit`), tap to list its visits newest first. A visit under another name shows that name. Bookings without a phone are single rows under `t.noPhone`, never grouped by name or username (user's choice, 2026-12-28). The date column is a CSS subgrid as wide as the list's longest date.
+- `src/lib/group.ts:groupClients`: groups by `phoneKey(clientPhone(booking))` (`src/lib/contact.ts`) when the list is shown. Nothing is stored, so old bookings and backups need no change. Clients with the soonest next visit come first, then past clients by latest visit. "Next" counts all of today, like Upcoming. Name and phone come from the client's latest booking.
+- `src/lib/contact.ts`:
+  - `phoneKey`: digits only, with `+84`/`0084`/`84` turned into `0`; `''` for an invalid phone. Do not match on the last 9 digits: US numbers with different area codes would merge.
+  - `clientPhone`: the phone field, else a phone in the username box for Zalo, WhatsApp, SMS and phone calls only (a long number on Facebook is an account id).
+- `src/lib/listView.ts`: in-memory tab, open client cards and last opened booking, so Back returns to the same place. Reset on a fresh start and before each test (`src/test/setup.ts`). Saving a **new** booking sets the tab to Upcoming, or the booking could be hidden. The search text is not kept.
 - `src/screens/BookingEditor.tsx`:
   - Create (`#/new`) and edit (`#/booking/<id>`). Holds `AiImportPanel` (new only) and `BookingForm`.
   - **Action bar**: `div.action-bar` is a direct child of `.page-editor`, after `<main>`, sticky at the bottom with the safe-area inset. Save is `type="submit" form="booking-editor-form"` (`FORM_ID`). New booking also has "Save & add to Calendar". Delete is in `.danger-zone` at the end of the content, never in the bar.
@@ -24,8 +32,8 @@ Three screens chosen by the hash router. Styles in `src/styles.css`. All texts c
   - Services: `<fieldset>` + `<legend>` (role `group`), one `<button type="button" aria-pressed>` chip per `SERVICE_IDS` entry (44 px pills, wrap). Turning "Khác"/Other on shows `#booking-other-service` and focuses it; an AI fill shows it without focus. Turning it off hides it (text kept in state, dropped on save).
   - Error texts are `t.errName/errPhone/errDate/errTime` (the English strings from `validateBookingInput` are only used as flags). Prop `filled` + `fillRound`: changed fields get `data-ai-filled="true"` and alternate `field-filled-a`/`field-filled-b` so the highlight animation restarts on every draft.
 - `src/components/AiImportPanel.tsx`: see [[modules/ai-import]].
-- `src/lib/group.ts:groupBookings`: splits by local date string vs today. Upcoming ascending, Past descending; inside a day by `start`.
-- `src/lib/search.ts`: `normalizeText` removes accents (and maps `đ` → `d`). `matchesQuery` needs every word to match name, handle, phone (as typed and digits-only), note, `otherService`, or a service label in either language.
+- `src/lib/group.ts:groupBookings` (Upcoming, Past): splits by local date string vs today. Upcoming ascending, Past descending; inside a day by `start`.
+- `src/lib/search.ts`: `normalizeText` removes accents (and maps `đ` → `d`). `matchesQuery` needs every word to match name, handle, phone, note, `otherService`, or a service label in either language. A phone matches in any format, typed or saved (`+84900` finds `0900 …`). `@lan` looks only at usernames. The app's name is not searched on purpose: "th" for Thảo would list every Threads client.
 
 ## Extending
 
