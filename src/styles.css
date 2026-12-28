@@ -378,6 +378,13 @@ textarea {
   flex: 1;
 }
 
+.client-phone {
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
 .client-chevron {
   flex: 0 0 auto;
   width: 20px;

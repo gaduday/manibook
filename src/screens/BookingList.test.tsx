@@ -324,6 +324,7 @@ describe('BookingList: Clients tab', () => {
 
     const lan = screen.getByRole('button', { name: /^Lan/ })
     expect(lan).toHaveTextContent('0900.000.123 · 3 bookings')
+    expect(within(lan).getByText('0900.000.123')).toHaveClass('client-phone')
     expect(lan).toHaveTextContent('Next: Tomorrow · 2:30 PM')
     const mai = screen.getByRole('button', { name: /^Mai/ })
     expect(mai).toHaveTextContent('0900 000 456 · 1 booking')

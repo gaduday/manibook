@@ -96,7 +96,9 @@ export function ClientList({ clients, noPhone, today }: ClientListProps) {
               <span className="booking-main">
                 <span className="booking-name">{client.name}</span>
                 <span className="booking-meta">
-                  {client.phone} · {t.bookingCount(client.bookings.length)}
+                  <strong className="client-phone">{client.phone}</strong>
+                  {' · '}
+                  {t.bookingCount(client.bookings.length)}
                 </span>
                 <span className="booking-meta">{summary(client)}</span>
               </span>
