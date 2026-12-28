@@ -142,3 +142,14 @@ Lessons:
 
 - Remembering the tab would have hidden a new booking saved from Past or Clients, so a new booking opens Upcoming. Recorded in [[modules/ui]].
 - Dates with a year broke the date column, seen only in screenshots with other-year bookings. Recorded in [[testing]] → Phone screenshots.
+
+## 2026-12-28 · history-clean · branch `main`
+
+The user asked to remove their real chat details from the public repo and to commit only made-up test data from now on. Every commit after 2026-12-14 (`eefdc7a`) was rewritten and force-pushed, so those commits have new ids; an older clone must be cloned again. `S7` and `E23` in the AI test set used a real chat's wording and are now invented chats.
+
+- Checked: no real detail in any file, diff or message of the new history; tests pass at each of the 11 rewritten commits.
+- Not checked: the new `S7` and `E23` have not been run against the AIs (needs a key).
+
+Lessons:
+
+- Changing the name and number is not enough: the drawing still had the real conversation. Rule in `AGENTS.md` and [[testing]] → AI test set.

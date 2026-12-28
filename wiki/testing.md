@@ -40,7 +40,7 @@ Vitest + jsdom + Testing Library. 143 tests in 28 files as of 2026-12-24 (after 
 
 - `GEMINI_KEY_FILE=<file outside the repo> npm run eval:ai -- --runs 2` (or `DEEPSEEK_KEY_FILE=… npm run eval:ai -- --ai deepseek --runs 2`) runs the made-up chats in `scripts/eval-ai/cases.json` (pasted text, plus screenshots in `scripts/eval-ai/shots/`) through the real `extractBooking` and lists every wrong field. Options: `--parallel 12` (default 6; 44 chats take about 15 s), `--only E1,S2`, `--out result.json`, `--thinking low` (Gemini), `--temperature 0` (DeepSeek).
 - When both AIs score 100%, add harder chats: that is how the wrong-week and Vietnamese SMS bugs were found (2026-12-24).
-- Screenshots are look-alikes drawn with made-up people and no app name, in each app's layout (header order, buttons, message bar). Never commit the user's real screenshots: they show real people. Keep real ones in the scratchpad and run them with a one-off script.
+- Screenshots are look-alikes drawn with made-up people and no app name, in each app's layout (header order, buttons, message bar). Never commit the user's real screenshots, and never redraw one with its own words: write a new chat (other name, number, day, hour, service, wording) that tests the same rule. Keep real ones in the scratchpad and run them with a one-off script.
 - Each case fixes "today" (`now`), so expected answers never change. Fields checked: `name`, `network`, `date`, `time`, `services`, `phone` (`""`) or `phoneDigitsEnd`.
 - Run it on both AIs before and after any change to the prompt, `network.ts`, `dateWords.ts` or `holidays.ts`; add a case for each mistake found on the phone.
 - The key is read from the file at run time only; never put it in the script, the repo, or a log.
