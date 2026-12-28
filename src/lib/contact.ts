@@ -1,4 +1,5 @@
 import type { NetworkId } from './networks'
+import type { Booking } from './types'
 
 export interface ContactLink {
   href: string
@@ -14,6 +15,30 @@ export function isValidPhone(value: string): boolean {
   if (!trimmed || !PHONE_CHARS_RE.test(trimmed)) return false
   const rawDigits = trimmed.replace(/\D/g, '')
   return rawDigits.length >= 8 && rawDigits.length <= 15
+}
+
+/**
+ * One key per phone number, whatever its format: `0900 000 123`, `0900.000.123`
+ * and `+84 900 000 123` all give `0900000123`. `''` when it is not a valid phone.
+ */
+export function phoneKey(phone: string): string {
+  if (!isValidPhone(phone)) return ''
+  const digits = phone.replace(/\D/g, '').replace(/^00/, '')
+  const vietnam = /^840?(\d{9,10})$/.exec(digits)
+  return vietnam ? `0${vietnam[1]}` : digits
+}
+
+/** Apps where the username box can hold the client's phone number. A long number on Facebook is an account id. */
+const PHONE_NETWORKS = new Set<NetworkId>(['zalo', 'whatsapp', 'sms', 'phone'])
+
+/** The client's phone as saved: the phone field, else a phone in the username box. */
+export function clientPhone({
+  phone,
+  network,
+  handle,
+}: Pick<Booking, 'phone' | 'network' | 'handle'>): string {
+  if (isValidPhone(phone)) return phone
+  return PHONE_NETWORKS.has(network) && isValidPhone(handle) ? handle : ''
 }
 
 export function phoneLink(phone: string): ContactLink | null {

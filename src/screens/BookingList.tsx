@@ -1,16 +1,17 @@
 import { useEffect, useState } from 'react'
+import { ClientList } from '../components/ClientList'
 import { listBookings } from '../db/bookings'
 import { useLanguage, useT } from '../i18n/useT'
+import { bookingDetails, bookingMeta } from '../lib/bookingText'
 import {
   formatDayLabel,
   formatTime,
   splitStart,
   toLocalDateString,
 } from '../lib/datetime'
-import { groupBookings } from '../lib/group'
-import { networkLabel } from '../lib/networks'
+import { groupBookings, groupClients } from '../lib/group'
+import { getListView, type ListTab, updateListView } from '../lib/listView'
 import { matchesQuery } from '../lib/search'
-import { serviceSummary } from '../lib/services'
 import type { Booking } from '../lib/types'
 
 export function BookingList() {
@@ -18,7 +19,7 @@ export function BookingList() {
   const lang = useLanguage()
   const [bookings, setBookings] = useState<Booking[]>([])
   const [loaded, setLoaded] = useState(false)
-  const [view, setView] = useState<'upcoming' | 'past'>('upcoming')
+  const [view, setView] = useState<ListTab>(() => getListView().tab)
   const [query, setQuery] = useState('')
   const [today, setToday] = useState(() => new Date())
 
@@ -66,8 +67,18 @@ export function BookingList() {
     }
   }, [])
 
-  const filtered = bookings.filter((b) => matchesQuery(b, query))
-  const groups = groupBookings(filtered, today, view)
+  const selectTab = (tab: ListTab) => {
+    updateListView({ tab })
+    setView(tab)
+  }
+
+  const isMatch = (b: Booking) => matchesQuery(b, query)
+  const groups = view === 'clients' ? [] : groupBookings(bookings.filter(isMatch), today, view)
+  // Group first, then search: a client that matches keeps all their bookings.
+  const grouped = view === 'clients' ? groupClients(bookings, today) : { clients: [], noPhone: [] }
+  const clients = grouped.clients.filter((c) => c.bookings.some(isMatch))
+  const noPhone = grouped.noPhone.filter(isMatch)
+  const isEmpty = groups.length + clients.length + noPhone.length === 0
 
   return (
     <div className="page page-list">
@@ -79,13 +90,13 @@ export function BookingList() {
       </header>
 
       <main className="content">
-        <div role="tablist" className="segmented" aria-label={t.bookingView}>
+        <div role="tablist" className="segmented segmented-3" aria-label={t.bookingView}>
           <button
             type="button"
             role="tab"
             aria-selected={view === 'upcoming'}
             className={view === 'upcoming' ? 'seg-btn active' : 'seg-btn'}
-            onClick={() => setView('upcoming')}
+            onClick={() => selectTab('upcoming')}
           >
             {t.upcoming}
           </button>
@@ -94,9 +105,18 @@ export function BookingList() {
             role="tab"
             aria-selected={view === 'past'}
             className={view === 'past' ? 'seg-btn active' : 'seg-btn'}
-            onClick={() => setView('past')}
+            onClick={() => selectTab('past')}
           >
             {t.past}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={view === 'clients'}
+            className={view === 'clients' ? 'seg-btn active' : 'seg-btn'}
+            onClick={() => selectTab('clients')}
+          >
+            {t.clients}
           </button>
         </div>
 
@@ -104,14 +124,14 @@ export function BookingList() {
           <input
             type="search"
             aria-label={t.search}
-            placeholder={t.search}
+            placeholder={t.searchPlaceholder}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             className="search-input"
           />
         </div>
 
-        {loaded && groups.length === 0 && (
+        {loaded && isEmpty && (
           bookings.length === 0 ? (
             <div className="empty-state empty-first-run">
               <p className="empty-title">{t.firstRunTitle}</p>
@@ -136,18 +156,7 @@ export function BookingList() {
             <ul className="booking-list card">
               {group.bookings.map((booking) => {
                 const { time } = splitStart(booking.start)
-                const netLabel = networkLabel(booking.network, lang)
-                const contact = booking.handle || booking.phone
-                const meta = contact ? `${netLabel} · ${contact}` : netLabel
-                const summary = serviceSummary(
-                  booking.services,
-                  booking.otherService,
-                  lang,
-                )
-                const firstNoteLine = booking.note.split(/\r?\n/)[0]?.trim() ?? ''
-                const details = [summary, firstNoteLine]
-                  .filter(Boolean)
-                  .join(' · ')
+                const details = bookingDetails(booking, lang)
 
                 return (
                   <li key={booking.id} className="booking-list-item">
@@ -160,7 +169,9 @@ export function BookingList() {
                       </span>
                       <span className="booking-main">
                         <span className="booking-name">{booking.name}</span>
-                        <span className="booking-meta">{meta}</span>
+                        <span className="booking-meta">
+                          {bookingMeta(booking, lang)}
+                        </span>
                         {details && (
                           <span className="booking-note">{details}</span>
                         )}
@@ -172,6 +183,10 @@ export function BookingList() {
             </ul>
           </section>
         ))}
+
+        {!isEmpty && view === 'clients' && (
+          <ClientList clients={clients} noPhone={noPhone} today={today} />
+        )}
       </main>
 
       <a href="#/new" className="fab">

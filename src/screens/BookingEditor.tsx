@@ -19,6 +19,7 @@ import { contactLink, phoneLink } from '../lib/contact'
 import { splitStart } from '../lib/datetime'
 import { downloadFile } from '../lib/files'
 import { buildIcs, icsFileName } from '../lib/ics'
+import { updateListView } from '../lib/listView'
 import { mergeDraft } from '../lib/merge'
 import { navigate } from '../lib/router'
 import type { Booking, BookingInput } from '../lib/types'
@@ -176,6 +177,8 @@ export function BookingEditor({
       }
     }
     setSaving(false)
+    // Show the new booking, not the tab the list was on.
+    if (!isEdit) updateListView({ tab: 'upcoming' })
     navigate('#/')
   }
 

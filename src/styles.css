@@ -339,6 +339,94 @@ textarea {
   overflow: hidden;
 }
 
+.client-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.client-list .day-group {
+  margin-top: 8px;
+}
+
+.client-card {
+  padding: 0;
+  overflow: hidden;
+}
+
+.client-toggle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 12px 16px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 80ms ease;
+}
+
+.client-toggle:active {
+  background: var(--surface-subtle);
+}
+
+.client-toggle .booking-main {
+  flex: 1;
+}
+
+.client-chevron {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  color: var(--text-muted);
+  transition: transform 150ms ease;
+}
+
+.client-toggle[aria-expanded='true'] .client-chevron {
+  transform: rotate(180deg);
+}
+
+.client-visits {
+  border-top: 1px solid var(--border);
+}
+
+/* All rows of one list share a date column as wide as its longest date, so dates never wrap. */
+.client-list .booking-list {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+}
+
+.client-list .booking-list-item,
+.client-list .booking-row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+.visit-when {
+  display: flex;
+  flex-direction: column;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.visit-past .visit-when {
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+/* Returning from a booking scrolls its row clear of the top bar and the New booking button. */
+.client-list .booking-row {
+  column-gap: 16px;
+  scroll-margin: 72px 0 96px;
+}
+
 .empty-state {
   margin: 32px 0;
   text-align: center;
@@ -765,6 +853,8 @@ button:disabled {
   .seg-btn,
   .service-chip,
   .booking-row,
+  .client-toggle,
+  .client-chevron,
   .fab,
   .btn-primary,
   .btn-secondary,

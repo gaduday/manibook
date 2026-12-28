@@ -19,8 +19,14 @@ export interface Strings {
   settings: string
   upcoming: string
   past: string
+  clients: string
   bookingView: string
   search: string
+  searchPlaceholder: string
+  bookingCount: (n: number) => string
+  nextVisit: (when: string) => string
+  lastVisit: (when: string) => string
+  noPhone: string
   noUpcoming: string
   noPast: string
   noMatch: string
@@ -108,8 +114,14 @@ export const STRINGS: Record<Lang, Strings> = {
     settings: 'Settings',
     upcoming: 'Upcoming',
     past: 'Past',
+    clients: 'Clients',
     bookingView: 'Booking view',
     search: 'Search',
+    searchPlaceholder: 'Name, phone or username',
+    bookingCount: (n) => (n === 1 ? '1 booking' : `${n} bookings`),
+    nextVisit: (when) => `Next: ${when}`,
+    lastVisit: (when) => `Last: ${when}`,
+    noPhone: 'No phone number',
     noUpcoming: 'No upcoming bookings',
     noPast: 'No past bookings',
     noMatch: 'No bookings match your search',
@@ -242,8 +254,14 @@ export const STRINGS: Record<Lang, Strings> = {
     settings: 'Cài đặt',
     upcoming: 'Sắp tới',
     past: 'Đã qua',
+    clients: 'Khách',
     bookingView: 'Chế độ xem lịch hẹn',
     search: 'Tìm kiếm',
+    searchPlaceholder: 'Tên, SĐT hoặc tài khoản',
+    bookingCount: (n) => `${n} lịch hẹn`,
+    nextVisit: (when) => `Sắp tới: ${when}`,
+    lastVisit: (when) => `Gần nhất: ${when}`,
+    noPhone: 'Chưa có số điện thoại',
     noUpcoming: 'Không có lịch hẹn sắp tới',
     noPast: 'Không có lịch hẹn đã qua',
     noMatch: 'Không tìm thấy lịch hẹn phù hợp',

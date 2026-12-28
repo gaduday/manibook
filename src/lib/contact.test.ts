@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { contactLink, isValidPhone, phoneLink } from './contact'
+import { clientPhone, contactLink, isValidPhone, phoneKey, phoneLink } from './contact'
 import type { NetworkId } from './networks'
 
 describe('contactLink', () => {
@@ -84,5 +84,41 @@ describe('contactLink', () => {
       kind: 'call',
     })
     expect(phoneLink('abc')).toBeNull()
+  })
+
+  it('CG-T1: gives one key to the same number in every format', () => {
+    for (const phone of [
+      '0900 000 123',
+      '0900.000.123',
+      '(0900) 000-123',
+      '+84 900 000 123',
+      '+84 (0)900 000 123',
+      '84900000123',
+      '0084 900 000 123',
+    ]) {
+      expect(phoneKey(phone), phone).toBe('0900000123')
+    }
+    expect(phoneKey('+84 28 3800 0123')).toBe(phoneKey('028 3800 0123'))
+    expect(phoneKey('+1 (415) 555-0123')).toBe(phoneKey('1 415 555 0123'))
+  })
+
+  it('CG-T2: keeps different numbers apart and gives no key to an invalid phone', () => {
+    expect(phoneKey('0900 000 124')).not.toBe(phoneKey('0900 000 123'))
+    expect(phoneKey('+1 415 555 0123')).not.toBe(phoneKey('+1 515 555 0123'))
+    expect(phoneKey('084 000 0123')).toBe('0840000123')
+    for (const phone of ['', '   ', 'abc', '1234567']) {
+      expect(phoneKey(phone), phone).toBe('')
+    }
+  })
+
+  it('CG-T4: uses a phone in the username box only for apps that use phone numbers', () => {
+    for (const network of ['zalo', 'whatsapp', 'sms', 'phone'] as const) {
+      expect(clientPhone({ phone: '', network, handle: '0900 000 123' }), network).toBe('0900 000 123')
+    }
+    for (const network of ['facebook', 'instagram', 'threads', 'tiktok', 'other'] as const) {
+      expect(clientPhone({ phone: '', network, handle: '100000000000123' }), network).toBe('')
+    }
+    expect(clientPhone({ phone: '0900 000 456', network: 'zalo', handle: '0900 000 123' })).toBe('0900 000 456')
+    expect(clientPhone({ phone: '', network: 'zalo', handle: 'lan' })).toBe('')
   })
 })

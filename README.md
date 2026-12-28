@@ -1,6 +1,6 @@
 # Béa
 
-A private nail and lash booking web app designed to live on your iPhone Home Screen. Keep track of client appointments (name, phone number, social network, username, date, time, services, and notes), import booking details from chat screenshots or pasted messages with AI (Gemini or DeepSeek), export appointments to iPhone Calendar (`.ics` with a 1-hour reminder), and back up or restore your bookings as a JSON file.
+A private nail and lash booking web app designed to live on your iPhone Home Screen. Keep track of client appointments (name, phone number, social network, username, date, time, services, and notes), see all bookings of one client by phone number, search by name, phone or username, import booking details from chat screenshots or pasted messages with AI (Gemini or DeepSeek), export appointments to iPhone Calendar (`.ics` with a 1-hour reminder), and back up or restore your bookings as a JSON file.
 
 Bookings are stored only on your phone in IndexedDB — there is no backend server or cloud account. When you use **Fill with AI**, the screenshots and chat text you add are sent to your main AI (Gemini, unless you choose DeepSeek) to read them. If that AI fails and you saved a key for the other one, they are sent there too.
 
